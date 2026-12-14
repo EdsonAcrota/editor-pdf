@@ -1,0 +1,215 @@
+"""Pruebas en memoria de herramientas y del PDF resultante al abrirlo de nuevo."""
+
+import io
+import unittest
+
+import pymupdf as fitz
+from PIL import Image
+
+from pdf_tools import process
+
+
+def pdf(*texts, rotate=False):
+    with fitz.open() as doc:
+        for n, text in enumerate(texts):
+            page = doc.new_page(width=510, height=400)
+            page.set_cropbox(fitz.Rect(15, 25, 475, 360))
+            page.insert_text((20, 38), text, fontsize=13)
+            if rotate:
+                page.set_rotation(n % 4 * 90)
+        return doc.tobytes()
+
+
+def contents(data):
+    with fitz.open("pdf", data) as doc:
+        return [p.get_text().strip() for p in doc]
+
+
+def illustrated():
+    photo = Image.new("RGB", (1200, 900), "lightgray")
+    photo.paste("red", (0, 0, 500, 300))
+    photo.paste("blue", (600, 200, 1100, 700))
+    stream = io.BytesIO()
+    photo.save(stream, "PNG")
+    with fitz.open() as doc:
+        p = doc.new_page(width=420, height=300)
+        p.insert_image(fitz.Rect(30, 30, 250, 195), stream=stream.getvalue())
+        p.insert_text((30, 250), "Texto digital")
+        p.draw_line((20, 270), (395, 270))
+        return doc.tobytes()
+
+
+class TestPDFTools(unittest.TestCase):
+    def test_merge_and_extract_in_requested_order(self):
+        a, b = pdf("Uno", "Dos", "Tres"), pdf("Cuatro", "Cinco")
+        combined = process(a, "merge", {}, b)
+        self.assertEqual(contents(combined), ["Uno", "Dos", "Tres", "Cuatro", "Cinco"])
+        extracted = process(combined, "extract", {"range": " 5, 1 - 3, 2 "})
+        self.assertEqual(contents(extracted), ["Cinco", "Uno", "Dos", "Tres"])
+        self.assertEqual(process(combined, "extract", {"range": " "}), combined)
+        self.assertEqual(contents(a), ["Uno", "Dos", "Tres"])
+
+    def test_rotate_relative_and_negative(self):
+        data = pdf("Uno", "Dos", "Tres", "Cuatro", rotate=True)
+        out = process(data, "rotate", {"range": "1-2,2,4", "degrees": -90})
+        with fitz.open("pdf", out) as doc:
+            self.assertEqual([p.rotation for p in doc], [270, 0, 180, 180])
+        self.assertEqual(contents(data), contents(out))
+        with fitz.open("pdf", process(out, "rotate", {"degrees": 450})) as doc:
+            self.assertEqual([p.rotation for p in doc], [0, 90, 270, 270])
+
+    def test_extract_preserves_editable_fields_and_empty_signature(self):
+        with fitz.open("pdf", pdf("Uno", "Dos", "Tres")) as doc:
+            for i, p in enumerate(doc):
+                field = fitz.Widget()
+                field.field_name = f"Campo{i}"
+                field.rect = fitz.Rect(20, 70, 180, 100)
+                field.field_type = fitz.PDF_WIDGET_TYPE_TEXT if i < 2 else fitz.PDF_WIDGET_TYPE_SIGNATURE
+                if i < 2:
+                    field.field_value = f"Valor{i}"
+                p.add_widget(field)
+            original = doc.tobytes()
+        extracted = process(original, "extract", {"range": "2-3"})
+        with fitz.open("pdf", extracted) as out:
+            self.assertEqual(out.is_form_pdf, 2)
+            self.assertEqual(next(out[0].widgets()).field_value, "Valor1")
+            self.assertFalse(next(out[1].widgets()).is_signed)
+        encrypted = process(original, "protect", {"password": "clave"})
+        with self.assertRaisesRegex(ValueError, "cifrado"):
+            process(encrypted, "extract", {"range": "1"}, password="clave")
+
+    def test_footer_on_rotated_and_cropped_pages(self):
+        data = pdf("Uno", "Dos", "Tres", "Cuatro", rotate=True)
+        for position in ("left", "center", "right"):
+            options = {"range": "", "start": 17, "position": position}
+            with self.subTest(position=position), fitz.open("pdf", process(data, "number", options)) as doc:
+                for n, p in enumerate(doc, 17):
+                    box = p.search_for(str(n))[0] * p.rotation_matrix
+                    self.assertTrue(p.rect.contains(box))
+                    self.assertLess(p.rect.height - box.y1, 24)
+                    if position == "left":
+                        self.assertLess(box.x0, 35)
+                    elif position == "center":
+                        self.assertAlmostEqual(box.x0 + box.x1, p.rect.width, delta=.5)
+                    else:
+                        self.assertLess(p.rect.width - box.x1, 35)
+        only = process(data, "number", {"range": "1,3", "start": 41})
+        self.assertEqual(contents(only), ["Uno\n41", "Dos", "Tres\n42", "Cuatro"])
+
+    def test_watermark_visible_center_and_opacity(self):
+        data = pdf("Uno", "Dos", "Tres", "Cuatro", "Cinco", rotate=True)
+        opts = {"range": "1-4", "text": "COPIA DE REVISIÓN", "opacity": .25}
+        with fitz.open("pdf", process(data, "watermark", opts)) as doc:
+            for i, p in enumerate(doc):
+                if i == 4:
+                    self.assertEqual(p.get_text().strip(), "Cinco")
+                    continue
+                self.assertEqual(p.rotation, 90 * i)
+                spans = [s for b in p.get_text("dict")["blocks"]
+                         for line in b["lines"] for s in line["spans"]]
+                mark = next(s for s in spans if s["text"] == opts["text"])
+                self.assertAlmostEqual(mark["alpha"], 64, delta=1)
+                box = fitz.Rect(mark["bbox"]) * p.rotation_matrix
+                self.assertTrue(p.rect.contains(box))
+                self.assertAlmostEqual(box.x0 + box.x1, p.rect.width, delta=1)
+                self.assertAlmostEqual(box.y0 + box.y1, p.rect.height, delta=1)
+                self.assertGreater(p.get_pixmap().color_count(), 2)
+
+    def test_compression_preserves_text_vectors_and_color(self):
+        data = illustrated()
+        compact = process(data, "compress", {})
+        self.assertLess(len(compact), len(data))
+        with fitz.open("pdf", compact) as doc:
+            p = doc[0]
+            self.assertEqual(p.get_text().strip(), "Texto digital")
+            self.assertEqual(len(p.get_drawings()), 1)
+            self.assertLess(p.get_images()[0][2], 1200)
+            red, green, blue = p.get_pixmap().pixel(42, 49)
+            self.assertGreater(red, 240)
+            self.assertLess(max(green, blue), 15)
+        small = pdf("Texto")
+        self.assertLessEqual(len(process(small, "compress", {})), len(small))
+
+    def test_compare_text_lines_extra_pages_and_truncation(self):
+        before = pdf("Línea A\nAnterior", "Sin cambio")
+        after = pdf("Línea A\nVersión nueva", "Sin   cambio", "Más páginas")
+        result = process(before, "compare", {}, after)
+        self.assertEqual(result, {
+            "total": 2, "truncated": False,
+            "pages": [{"number": 1, "removed": ["Anterior"], "added": ["Versión nueva"]},
+                      {"number": 3, "removed": [], "added": ["Más páginas"]}],
+        })
+        self.assertEqual(process(after, "compare", {}, after)["total"], 0)
+        self.assertEqual(process(after, "compare", {}, before)["pages"][1]["removed"], ["Más páginas"])
+        with fitz.open() as many:
+            page = many.new_page(width=450, height=2100)
+            page.insert_text((20, 30), "\n".join(f"Fila {n}" for n in range(130)))
+            changes = process(pdf(""), "compare", {}, many.tobytes())
+        self.assertTrue(changes["truncated"])
+        self.assertEqual(changes["total"], 1)
+        self.assertEqual(len(changes["pages"][0]["added"]), 100)
+
+    def test_protect_preserve_encryption_and_reject_wrong_password(self):
+        original = pdf("Pública", "Segunda")
+        password = "Segura-Árbol-2026"
+        protected = process(original, "protect", {"password": password})
+        for action, options, other in [
+            ("rotate", {"degrees": 180}, None), ("extract", {"range": "1"}, None),
+            ("watermark", {"text": "COPIA"}, None), ("number", {}, None),
+            ("merge", {}, pdf("Anexo")), ("compress", {}, None),
+        ]:
+            with self.subTest(action=action):
+                out = process(protected, action, options, other, password)
+                with fitz.open("pdf", out) as doc:
+                    self.assertTrue(doc.needs_pass)
+                    self.assertFalse(doc.authenticate("incorrecta"))
+                    self.assertTrue(doc.authenticate(password))
+                    self.assertIn("256-bit AES", doc.metadata["encryption"])
+                    self.assertIn("Pública", doc[0].get_text())
+        self.assertEqual(process(protected, "compare", {}, original, password)["total"], 0)
+        with self.assertRaisesRegex(ValueError, "contraseña"):
+            process(protected, "rotate", {"degrees": 90}, password="incorrecta")
+        with self.assertRaisesRegex(ValueError, "cifrado"):
+            process(original, "merge", {}, protected)
+        with self.assertRaisesRegex(ValueError, "cifrado"):
+            process(protected, "protect", {"password": "otra"}, password=password)
+
+    def test_owner_permissions_and_signature(self):
+        with fitz.open("pdf", pdf("Original")) as doc:
+            protected = doc.tobytes(encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="autor",
+                                    user_pw="lector", permissions=fitz.PDF_PERM_PRINT)
+            doc.xref_set_key(doc.pdf_catalog(), "Perms", "<</DocMDP <</Type /Sig>>>>")
+            signed = doc.tobytes()
+        with self.assertRaisesRegex(ValueError, "propietario"):
+            process(protected, "number", {}, password="lector")
+        numbered = process(protected, "number", {}, password="autor")
+        with fitz.open("pdf", numbered) as doc:
+            self.assertTrue(doc.authenticate("lector"))
+            self.assertFalse(doc.permissions & fitz.PDF_PERM_MODIFY)
+            self.assertIn("Original", doc[0].get_text())
+        with self.assertRaisesRegex(ValueError, "firma"):
+            process(signed, "number", {})
+        with self.assertRaisesRegex(ValueError, "firma"):
+            process(pdf("Primero"), "merge", {}, signed)
+
+    def test_invalid_options(self):
+        data = pdf("Uno", "Dos")
+        for action, options in [
+            ("extract", {"range": "0"}), ("extract", {"range": "1-3"}),
+            ("extract", {"range": "2-1"}), ("extract", {"range": "1,"}),
+            ("rotate", {"degrees": 45}), ("rotate", {"degrees": "90"}),
+            ("number", {"position": "invalid"}), ("number", {"start": True}),
+            ("watermark", {"text": "   "}), ("watermark", {"text": "x", "opacity": .9}),
+            ("protect", {"password": "  "}), ("protect", {"password": "a" * 41}),
+            ("merge", {}), ("compare", {}), ("not_supported", {}),
+        ]:
+            with self.subTest(action=action, options=options), self.assertRaises(ValueError):
+                process(data, action, options)
+        with self.assertRaises(ValueError):
+            process(data, "merge", {}, b"not a PDF")
+        with self.assertRaises(ValueError):
+            process(b"%PDF-1.7\ninvalid", "number", {})
+
+
+if __name__ == "__main__":
+    unittest.main()
