@@ -9,6 +9,7 @@ from statistics import median
 import pymupdf as fitz
 from PIL import Image, ImageChops, ImageFilter, ImageStat
 
+import motor
 import photo_ocr
 from tables_pdf import clean_scan
 
@@ -191,6 +192,25 @@ def _photo_lines(lines, lang, font, bounds, image, scale):
     for i, line in enumerate(enhanced):
         line["id"] = f"ocr-{i}"
     return enhanced
+
+
+def mixed_scan(page, blocks, originals):
+    """In a hybrid PDF, keep only raster words clear of existing PDF text."""
+    images = [fitz.Rect(img["bbox"]) * motor._rotation(page) for img in page.get_image_info()]
+    existing = []
+    for item in originals:
+        x, y = item["x"], item["y"]
+        area = fitz.Rect(0, 0, item["w"], item["h"]) * fitz.Matrix(item.get("angle", 0))
+        existing.append(area + (x, y, x, y))
+    def valid(line):
+        for box, _ in line["_masks"]:
+            word = fitz.Rect(box)
+            if not any((word & rect).get_area() > .7 * word.get_area() for rect in images):
+                return False
+            if any(word.intersects(rect) for rect in existing):
+                return False
+        return True
+    return [b for b in blocks if valid(b)]
 
 
 def recognize(page, lang="spa+eng", mode="auto"):

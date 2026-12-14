@@ -1,8 +1,8 @@
-# Pliego · Editor de PDF para Windows
+# Pliego 3.2.1 · Editor de PDF para Windows
 
-Edita texto, organiza páginas, rellena formularios y convierte escaneos en texto editable. Pliego abre en el navegador y procesa el PDF en tu equipo. Incluye dos documentos de ejemplo y OCR en español e inglés.
+Edita texto e imágenes, organiza páginas, rellena formularios y exporta a PDF, Word, Excel, PNG, JPG o texto. Pliego abre en el navegador y procesa el PDF en tu equipo. Incluye dos documentos de ejemplo y OCR en español e inglés.
 
-![Pliego 3.1 con un documento abierto y la barra de herramientas visible](capturas/Herramientas.png)
+![Pliego 3.2.1 con una imagen seleccionada y la barra de herramientas visible](capturas/Imagenes.png)
 
 ## Cómo abrir Pliego en Windows
 
@@ -15,16 +15,35 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 npm.cmd ci
 npm.cmd run build
-.\.venv\Scripts\python.exe app.py --server --port 5191
+.\.venv\Scripts\python.exe app.py --server --port 5193
 ```
 
-Abre el [ejemplo Taller de arquitectura](http://127.0.0.1:5191/?ejemplo=estructura) en el navegador. Mantén PowerShell abierto mientras editas. Pulsa **Ctrl+C** en PowerShell para cerrar el servidor.
+Abre el [ejemplo Taller de arquitectura](http://127.0.0.1:5193/?ejemplo=estructura) en el navegador. Mantén PowerShell abierto mientras editas. Pulsa **Ctrl+C** en PowerShell para cerrar el servidor.
 
 ## Edita y guarda tu primer PDF
 
 1. Pulsa **Abrir PDF** o arrastra el archivo a la ventana.
 2. Haz clic en el texto que quieres cambiar. Usa **Propiedades** para ajustar la fuente, el tamaño o el color. Pulsa **Añadir texto** para insertar un cuadro nuevo.
 3. Pulsa **Vista previa** para revisar la página y **Exportar PDF** para guardar una copia con los cambios. Si vas a seguir editando después, guarda un **proyecto editable** desde el menú de exportación.
+
+### Mover, redimensionar o eliminar imágenes
+
+Haz clic en una imagen incrustada y arrástrala para moverla. Usa las esquinas para cambiar su tamaño o abre **Posición y tamaño** para introducir medidas. Pulsa **Supr** o **Eliminar imagen** para quitarla. Si la imagen queda detrás del texto, pulsa **Esc** y elígela en **Propiedades**. En un escaneo de página completa, puedes editar la imagen de toda la página.
+
+### Exportar a Word, Excel, PNG, JPG o TXT
+
+Abre la flecha junto a **Exportar PDF** y elige el formato. **Todo el documento** está seleccionado de forma predeterminada. También puedes elegir **Página actual** o **Páginas específicas** y escribir un intervalo como `1-3, 5`.
+
+| Formato | Resultado |
+| --- | --- |
+| Word | Texto y tablas editables, o una imagen por página para conservar el diseño. |
+| Excel | Una hoja por página, con tablas detectadas, texto y una imagen de referencia. |
+| PNG o JPG | Una imagen por página. Si seleccionas varias, se agrupan en un ZIP. |
+| TXT | Texto UTF-8 organizado por páginas. |
+
+Pliego intenta reconocer el texto de los escaneos durante la exportación en los formatos editables. Puedes revisar el resultado y elegir el modo de fondo en la herramienta **OCR**.
+
+![Exportación a Word con el selector de páginas](capturas/Exportar.png)
 
 ### Usar herramientas en el mismo documento
 
@@ -56,7 +75,7 @@ Abre **Asistente IA → Configurar IA**. Con Ollama abierto, selecciona uno de l
 
 ## Compilar el ejecutable
 
-Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.1.exe`.
+Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.2.1.exe`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3

@@ -126,6 +126,7 @@ type Drag = { b?: Block; handle: string; x: number; y: number; moved: boolean }
 export function Canvas({ p, session, scale, mode, selected, editing, select, change, add, matches }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  const ghost = useRef<string | undefined>(undefined)
   const drag = useRef<Drag | null>(null)
   const [draft, setDraft] = useState<Block>()
   const [hidden, setHidden] = useState<string[]>([])
@@ -156,6 +157,20 @@ export function Canvas({ p, session, scale, mode, selected, editing, select, cha
     const handle = target.dataset.handle || ''
     e.preventDefault()
     ref.current?.setPointerCapture(e.pointerId)
+    ghost.current = undefined
+    const raster = ref.current?.querySelector<HTMLImageElement>('.raster img')
+    if (b?.embedded && raster?.naturalWidth) {
+      const crop = document.createElement('canvas')
+      const factor = Math.min(2, 1400 / Math.max(b.w, b.h))
+      crop.width = Math.max(1, b.w * factor)
+      crop.height = Math.max(1, b.h * factor)
+      const sx = raster.naturalWidth / p.w,
+        sy = raster.naturalHeight / p.h
+      crop
+        .getContext('2d')
+        ?.drawImage(raster, b.x * sx, b.y * sy, b.w * sx, b.h * sy, 0, 0, crop.width, crop.height)
+      ghost.current = crop.toDataURL()
+    }
     drag.current = { ...point(e), b, moved: false, handle }
     if (b) select(b.id, false)
     else if (mode === 'edit') select()
@@ -185,13 +200,18 @@ export function Canvas({ p, session, scale, mode, selected, editing, select, cha
       const left = handle.includes('w'),
         top = handle.includes('n')
       const local = turn(dx, dy, -(b.angle || 0))
-      const w = clamp(
+      let w = clamp(
         b.w + local.x * (left ? -1 : 1),
         Math.max(6, b.kind === 'text' ? b.size * 0.65 : 6),
         b.angle ? Math.hypot(p.w, p.h) : left ? b.x + b.w : p.w - b.x,
       )
       let h = handle.length === 2 ? clamp(b.h + dy * (top ? -1 : 1), 4, top ? b.y + b.h : p.h - b.y) : b.h
-      if (b.kind === 'image' && handle.length === 2 && !e.shiftKey) h = (b.h * w) / b.w
+      if (b.kind === 'image' && handle.length === 2 && !e.shiftKey) {
+        const limit = (top ? b.y + b.h : p.h - b.y) / b.h
+        const ratio = Math.min(limit, w / b.w)
+        w = b.w * ratio
+        h = b.h * ratio
+      }
       const size =
         b.kind === 'text' && handle.length === 2 ? clamp(round((b.size * w) / b.w), 2, 600) : b.size
       const rect = layout({ ...b, x: left ? b.x + b.w - w : b.x, w, h, size, fixed: true }, p)
@@ -251,6 +271,7 @@ export function Canvas({ p, session, scale, mode, selected, editing, select, cha
         />
         {!preview &&
           p.blocks.map((original) => {
+            if (original.embedded && p.ocr) return null
             const b = draft?.id === original.id ? draft : original
             const chosen = selected === b.id,
               writing = active === b.id
@@ -273,7 +294,11 @@ export function Canvas({ p, session, scale, mode, selected, editing, select, cha
               <div
                 key={b.id}
                 className={
-                  'object ' + b.kind + (chosen ? ' selected' : '') + (matches.includes(b.id) ? ' match' : '')
+                  'object ' +
+                  b.kind +
+                  (b.embedded ? ' embedded' : '') +
+                  (chosen ? ' selected' : '') +
+                  (matches.includes(b.id) ? ' match' : '')
                 }
                 data-current={chosen}
                 data-id={b.id}
@@ -312,7 +337,14 @@ export function Canvas({ p, session, scale, mode, selected, editing, select, cha
                     </div>
                   )
                 ) : b.kind === 'image' ? (
-                  <img alt="" src={b.data} draggable={false} />
+                  b.embedded ? (
+                    b === draft &&
+                    ghost.current && (
+                      <img alt="" src={ghost.current} style={{ opacity: 0.78 }} draggable={false} />
+                    )
+                  ) : (
+                    <img alt="" src={b.data} draggable={false} />
+                  )
                 ) : (
                   <div className="highlight" style={{ background: b.color }} />
                 )}

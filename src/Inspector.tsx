@@ -144,6 +144,7 @@ function Color({ b, change }: { b: Block; change: (delta: Partial<Block>, group?
 type Props = {
   p: Sheet
   b?: Block
+  selectImage: (id: string) => void
   fonts: string[]
   close: () => void
   duplicate: () => void
@@ -160,6 +161,7 @@ export function Inspector({
   p,
   b,
   fonts,
+  selectImage,
   close,
   change,
   duplicate,
@@ -174,6 +176,7 @@ export function Inspector({
   const [position, setPosition] = useState(false)
   const text = b?.kind === 'text',
     scan = scanCandidate(p) && !p.blocks.some((x) => x.kind === 'text')
+  const ocrEdited = p.ocr && p.recognized?.some((item) => p.hidden.includes(item.id))
   const warn = b ? issue(p, b) : ''
   const fit = useMemo(() => (warn && text && b ? fitSuggestion(p, b, b.text) : null), [p, b, warn, text])
   const original = b?.originalFont?.replace(/^[A-Z]{6}\+/, '') || ''
@@ -204,6 +207,25 @@ export function Inspector({
             <button className="primary" onClick={ocr}>
               <ScanText /> Reconocer texto
             </button>
+          )}
+          {p.ocr && p.blocks.some((item) => item.embedded) && (
+            <p>
+              {ocrEdited
+                ? 'Para mover imágenes sin desalinear las correcciones, deshaz las ediciones de OCR.'
+                : 'Seleccionar una imagen desactiva el OCR de esta página. Puedes repetirlo después.'}
+            </p>
+          )}
+          {!ocrEdited && p.blocks.some((item) => item.embedded) && (
+            <div className="imageList">
+              {p.blocks
+                .filter((item) => item.embedded)
+                .map((item, n) => (
+                  <button key={item.id} onClick={() => selectImage(item.id)}>
+                    <Photo />
+                    Imagen {n + 1} · {Math.round(item.w)} × {Math.round(item.h)} pt
+                  </button>
+                ))}
+            </div>
           )}
           <button className="outline" onClick={add}>
             <Type /> Añadir texto
@@ -257,7 +279,10 @@ export function Inspector({
                     aria-label="Estilo"
                     value={Number(b.bold) + 2 * Number(b.italic)}
                     onChange={(e) =>
-                      change({ bold: !!(+e.target.value & 1), italic: !!(+e.target.value & 2) })
+                      change({
+                        bold: !!(+e.target.value & 1),
+                        italic: !!(+e.target.value & 2),
+                      })
                     }
                   >
                     <option value={0}>Normal</option>
@@ -295,7 +320,7 @@ export function Inspector({
                 {b.kind === 'image' ? (
                   <>
                     <Photo />
-                    Imagen
+                    {b.embedded ? 'Imagen del PDF' : 'Imagen'}
                   </>
                 ) : (
                   <>
@@ -304,6 +329,12 @@ export function Inspector({
                   </>
                 )}
               </h3>
+              {b.kind === 'image' && (
+                <p className="imageTip">
+                  Arrastra para mover. Usa las esquinas para cambiar el tamaño o Mayús para ajustar ancho y
+                  alto por separado.
+                </p>
+              )}
             </section>
           )}
           {b.kind !== 'image' && (
@@ -364,7 +395,12 @@ export function Inspector({
               {b.text.includes('\n') && (
                 <button
                   className="inlineAction"
-                  onClick={() => change({ text: b.text.replace(/ *\n */g, ' '), fixed: true })}
+                  onClick={() =>
+                    change({
+                      text: b.text.replace(/ *\n */g, ' '),
+                      fixed: true,
+                    })
+                  }
                 >
                   <WrapText />
                   Unir líneas del párrafo
@@ -390,7 +426,14 @@ export function Inspector({
                   .map((k) => (
                     <NumberBox
                       key={k}
-                      title={{ x: 'Posición X', y: 'Posición Y', w: 'Ancho', h: 'Alto' }[k]}
+                      title={
+                        {
+                          x: 'Posición X',
+                          y: 'Posición Y',
+                          w: 'Ancho',
+                          h: 'Alto',
+                        }[k]
+                      }
                       prefix={{ x: 'X', y: 'Y', w: 'An', h: 'Al' }[k]}
                       value={b[k]}
                       min={k === 'x' || k === 'y' ? 0 : 2}
@@ -433,17 +476,23 @@ export function Inspector({
                 Editar
               </button>
             )}
-            <button title="Duplicar (Ctrl+D)" onClick={duplicate}>
-              <Copy />
-              Duplicar
-            </button>
-            {b.native && b.changed && (
-              <button title="Restaurar texto original" onClick={reset}>
+            {!b.embedded && (
+              <button title="Duplicar (Ctrl+D)" onClick={duplicate}>
+                <Copy />
+                Duplicar
+              </button>
+            )}
+            {(b.native || b.embedded) && b.changed && (
+              <button
+                title={b.embedded ? 'Restaurar imagen original' : 'Restaurar texto original'}
+                onClick={reset}
+              >
                 <RotateCcw />
               </button>
             )}
             <button className="danger" title="Eliminar objeto (Supr)" onClick={remove}>
               <Trash2 />
+              {b.embedded && 'Eliminar imagen'}
             </button>
           </div>
         </div>

@@ -1,12 +1,38 @@
-# Pliego 3.1 · Editor de PDF para Windows
+# Pliego 3.2.1 · Editor de PDF para Windows
 
-Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.1.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.2.1.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
 
 ## Trabajar en el mismo PDF
 
 La barra de herramientas aparece bajo las opciones de edición. Pulsa **Herramientas** para ocultarla o mostrarla. Selecciona una acción y pulsa **Aplicar al PDF**. Por ejemplo, gira la página 2, añade una marca de agua y numera las páginas. Podrás seguir editando sin descargar ni volver a abrir el documento entre pasos. **Ctrl+Z** deshace una operación y **Ctrl+Y** la recupera. Al terminar pulsa **Exportar PDF** para guardar el resultado en el disco. El archivo original permanece intacto.
 
 ![Barra con las nueve herramientas](../capturas/Herramientas.png)
+
+## Mover, redimensionar o borrar una imagen del PDF
+
+1. Abre un PDF y haz clic en una foto o un logotipo. Si queda detrás del texto, pulsa **Esc** y elige la imagen en **Propiedades**.
+2. Arrastra la imagen para moverla. Tira de una esquina para cambiar su tamaño proporcionalmente. Mantén pulsada **Mayús** para modificar el ancho y el alto por separado. En **Posición y tamaño** puedes introducir medidas en puntos.
+3. Para quitar la imagen, pulsa **Supr** o **Eliminar imagen**. **Ctrl+Z** deshace el cambio. **Restaurar imagen original** recupera la posición y el tamaño de una imagen seleccionada.
+4. Pulsa **Exportar PDF** para guardar una copia o guarda un proyecto editable para seguir después.
+
+El editor distingue las apariciones de una imagen repetida. En una página escaneada como una sola foto se puede mover la foto entera. Las líneas vectoriales y las figuras que ya forman parte de una foto no son imágenes independientes. Si un PDF tiene capas o recortes complejos, revisa el resultado en la vista previa. Ajusta las imágenes antes de corregir texto por OCR. Cuando hay correcciones de OCR, deshazlas antes de desplazar la imagen que les sirve de fondo.
+
+![Selección de una fotografía recortada del PDF](../capturas/Imagenes.png)
+
+## Exportar el documento completo o páginas seleccionadas
+
+Abre la **flecha junto a Exportar PDF** y elige el formato. En **Páginas** verás **Todo el documento** seleccionado por defecto. Puedes elegir **Página actual** o **Páginas específicas** y escribir, por ejemplo, `1-3, 5`. Pulsa **Exportar** para guardar la selección con los cambios aplicados. El PDF original permanece intacto.
+
+| Formato | Resultado |
+|---|---|
+| Word (.docx) | **Texto y tablas editables** recupera el contenido y puede redistribuirlo. **Conservar diseño de cada página** inserta cada página completa como una imagen y conserva el aspecto visual. |
+| Excel (.xlsx) | Una hoja por página con texto, tablas detectadas y una imagen de la página a la derecha. Las celdas contienen texto literal. Revisa la detección y los importes antes de hacer cálculos. |
+| Texto (.txt) | Texto UTF-8 por páginas. Las columnas de tablas se separan con tabulaciones. Se indica si alguna página no tiene texto reconocido. Las imágenes no se incluyen en texto plano. |
+| PNG o JPG | Una imagen por página a 96, 150 o 300 ppp. Si hay varias páginas recibirás un ZIP con archivos numerados. Los planos de gran tamaño se ajustan al límite de 32 megapíxeles por imagen y 10.000 píxeles por lado. |
+
+Para las exportaciones de texto editable, Pliego intenta reconocer localmente los escaneos en español e inglés. Comprueba las palabras, sobre todo en fotos y tablas. En páginas mixtas con imágenes pequeñas usa **OCR** antes de exportar si quieres recuperar su texto. Si el PDF está protegido y tienes permiso de copia, recuerda que las exportaciones a otros formatos quedan sin contraseña.
+
+![Formato de Word y selector de páginas](../capturas/Exportar.png)
 
 ## Prueba el ejemplo de cuatro páginas
 
@@ -171,6 +197,7 @@ npm.cmd test
 node tests/explorar.mjs
 node tests/herramientas.mjs
 node tests/directo.mjs
+node tests/imagenes.mjs
 node tests/lotes.mjs
 node tests/estructura.mjs
 node tests/taller.mjs
@@ -179,10 +206,14 @@ node tests/asistente.mjs
 
 La prueba del asistente usa Ollama con `qwen3.5:2b`, un modelo local de búsqueda y una entrada de Ollama Cloud. Las solicitudes externas se bloquean durante esta prueba. Para una verificación independiente de cuatro copias exportadas y del taller de arquitectura, ejecuta `python tests/verificar.py --taller` con pypdf y Poppler disponibles. Los archivos de prueba y las capturas se generan en `tmp/qa-*`.
 
-Para reconstruir el ejecutable, cierra las instancias de Pliego 3.1, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
+Para reconstruir el ejecutable, cierra las instancias de Pliego 3.2.1, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
 
 ## Referencias
 
+- [Edición de instrucciones del PDF con pikepdf](https://pikepdf.readthedocs.io/en/latest/topics/content_streams.html).
+- [Imágenes en PyMuPDF](https://pymupdf.readthedocs.io/en/latest/recipes-images.html).
+- [Generación de documentos Word con python-docx](https://python-docx.readthedocs.io/en/latest/user/quickstart.html).
+- [Libros y hojas de Excel con openpyxl](https://openpyxl.readthedocs.io/en/stable/tutorial.html).
 - [Investigación internacional y fuentes](../INVESTIGACION.md).
 - [Créditos de las imágenes del portafolio ficticio](../assets/fotos/CREDITOS.md).
 - [Modelos OCR y licencia](../assets/ocr/README.md).

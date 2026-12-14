@@ -42,12 +42,16 @@ import {
   Sparkles,
   LayoutGrid,
   PanelsTopLeft,
+  FileText,
+  Sheet as SheetIcon,
+  FileType,
 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './style.css'
 import './studio.css'
 import { Assistant } from './Assistant'
 import { Toolbox, ToolBar, type Action } from './Toolbox'
+import { readingOrder } from './structureModel'
 import { Structure } from './Structure'
 import './structure.css'
 import { responsePages, replacedText, type Target } from './assistantText'
@@ -66,6 +70,8 @@ import {
   prepareDoc,
   scanCandidate,
   hasNewImage,
+  imageEdits,
+  hasDigitalText,
   project,
   widthOf,
   turn,
@@ -82,8 +88,17 @@ import {
   type Mode,
 } from './model'
 
-type Modal = 'password' | 'rename' | 'ocr' | 'help' | 'discard' | 'warning' | 'error'
+const exportFormats = {
+  png: 'Imagen PNG',
+  jpg: 'Imagen JPG',
+  docx: 'Word (.docx)',
+  xlsx: 'Excel (.xlsx)',
+  txt: 'Texto (.txt)',
+}
+type ExportKind = keyof typeof exportFormats
+type Modal = 'convert' | 'password' | 'rename' | 'ocr' | 'help' | 'discard' | 'warning' | 'error'
 const labels = {
+  convert: 'Exportar el documento',
   password: 'PDF protegido',
   rename: 'Nombre del documento',
   ocr: 'Reconocer texto',
@@ -98,6 +113,12 @@ const message = (err: unknown) =>
     : (err as Error).message
 const basename = (name: string) => name.replace(/\.pdf$/i, '')
 function App() {
+  const [format, setFormat] = useState<ExportKind>('png')
+  const [wordView, setWordView] = useState('editable')
+  const [exportScope, setExportScope] = useState('all')
+  const [exportRange, setExportRange] = useState('')
+  const [dpi, setDpi] = useState(150)
+  const toImage = format === 'png' || format === 'jpg'
   const [doc, setDoc] = useState<Doc>()
   const [studio, setStudio] = useState(false),
     [tools, setTools] = useState<Action>(),
@@ -130,7 +151,10 @@ function App() {
   const [dirty, setDirty] = useState(false),
     [dragging, setDragging] = useState(false)
   const [zoom, setZoom] = useState<number | 'auto' | 'page' | 'width'>('auto')
-  const [size, setSize] = useState({ w: innerWidth - 485, h: innerHeight - 150 })
+  const [size, setSize] = useState({
+    w: innerWidth - 485,
+    h: innerHeight - 150,
+  })
   const [find, setFind] = useState(false),
     [query, setQuery] = useState(''),
     [replace, setReplace] = useState('')
@@ -360,11 +384,26 @@ function App() {
   function add(x: number, y: number, w?: number, h?: number) {
     const item = fresh(x, y)
     if (mode === 'mark')
-      addBlock({ ...item, kind: 'mark', color: '#ffe234', text: '', w: w || 120, h: h && h > 3 ? h : 18 })
-    else addBlock({ ...item, w: w || Math.min(p.w, Math.max(95, Math.min(p.w - x, 180))), fixed: !!w }, true)
+      addBlock({
+        ...item,
+        kind: 'mark',
+        color: '#ffe234',
+        text: '',
+        w: w || 120,
+        h: h && h > 3 ? h : 18,
+      })
+    else
+      addBlock(
+        {
+          ...item,
+          w: w || Math.min(p.w, Math.max(95, Math.min(p.w - x, 180))),
+          fixed: !!w,
+        },
+        true,
+      )
   }
   function duplicate() {
-    if (!b) return
+    if (!b || b.embedded) return
     addBlock({
       ...b,
       id: uid(),
@@ -401,7 +440,14 @@ function App() {
       const w = img.width * factor,
         h = img.height * factor
       const y = (surface.current!.scrollTop + surface.current!.clientHeight / 2 - 30) / scale - h / 2
-      addBlock({ ...fresh((p.w - w) / 2, y), kind: 'image', w, h, data, text: '' })
+      addBlock({
+        ...fresh((p.w - w) / 2, y),
+        kind: 'image',
+        w,
+        h,
+        data,
+        text: '',
+      })
     } catch (e) {
       fail(e)
     }
@@ -426,7 +472,15 @@ function App() {
       return
     }
     if (action === 'add')
-      list.splice(n, 0, { uid: uid(), src: null, w: at.w, h: at.h, blocks: [], hidden: [], blank: true })
+      list.splice(n, 0, {
+        uid: uid(),
+        src: null,
+        w: at.w,
+        h: at.h,
+        blocks: [],
+        hidden: [],
+        blank: true,
+      })
     if (action === 'copy') list.splice(n, 0, { ...at, uid: uid() })
     if (action === 'remove') {
       if (list.length === 1) return
@@ -490,6 +544,62 @@ function App() {
       setModal('discard')
     } else load(src)
   }
+  function chooseFormat(kind: ExportKind) {
+    setMenu('')
+    setEditing(false)
+    setError('')
+    setFormat(kind)
+    setExportScope('all')
+    setExportRange('')
+    setModal('convert')
+  }
+  async function convert() {
+    if (!doc || busy) return
+    if (exportScope === 'custom' && !exportRange.trim()) {
+      setError('Escribe las páginas que quieres exportar.')
+      return
+    }
+    setBusy('Exportando ' + exportFormats[format] + '…')
+    setModal(undefined)
+    try {
+      const result = await api('convert', {
+        key: doc.key,
+        format,
+        wordView,
+        range: exportScope === 'all' ? '' : exportScope === 'current' ? String(i + 1) : exportRange,
+        dpi,
+        pages: pages.map((p) => spec(p)),
+        content: toImage
+          ? []
+          : pages.map((page) =>
+              readingOrder(page).map(({ id, text, angle, size, x, y, w, h, color, bold, italic, ocr }) => ({
+                id,
+                text,
+                angle,
+                size,
+                x,
+                y,
+                w,
+                h,
+                color,
+                bold,
+                italic,
+                ocr,
+              })),
+            ),
+      })
+      const blob = await result.blob()
+      const ext = blob.type.includes('zip') ? 'zip' : format
+      const name = basename(doc.name) + '.' + ext
+      save(blob, name)
+      notify('Exportado · ' + name)
+    } catch (err) {
+      setError(message(err))
+      setModal('convert')
+    } finally {
+      setBusy('')
+    }
+  }
   async function download(asProject = false, confirmed = false) {
     if (!doc) return
     setMenu('')
@@ -513,7 +623,12 @@ function App() {
     try {
       const blob = asProject
         ? await project({ ...doc, pages })
-        : await (await api('export', { key: doc.key, pages: pages.map((page) => spec(page)) })).blob()
+        : await (
+            await api('export', {
+              key: doc.key,
+              pages: pages.map((page) => spec(page)),
+            })
+          ).blob()
       const name = basename(doc.name) + (asProject ? '.pliego' : ' - editado.pdf')
       save(blob, name)
       setDirty(false)
@@ -555,7 +670,7 @@ function App() {
     !p.ocr &&
     p.src !== null &&
     (p.hasImages || hasNewImage(p)) &&
-    (doc?.sourcePages?.[p.src]?.blocks.length || p.fields?.length)
+    ((doc?.sourcePages && hasDigitalText(doc.sourcePages[p.src])) || p.fields?.length)
   )
   function askOcr() {
     setToast('')
@@ -598,7 +713,8 @@ function App() {
                 duplicate:
                   sheet.src !== null &&
                   (targets.length > 1 || pages.some((other, j) => j !== n && other.src === sheet.src)),
-                items: sheet.blocks.filter((b) => b.kind === 'image'),
+                imageEdits: imageEdits(sheet),
+                items: sheet.blocks.filter((b) => b.kind === 'image' && !b.embedded),
               }
             }),
           })
@@ -612,7 +728,11 @@ function App() {
             src: base.src,
             blank: false,
             hasImages: true,
-            blocks: pages[n].blocks.filter((b) => b.kind !== 'image'),
+            images: base.images,
+            blocks: [
+              ...base.blocks.filter((b) => b.embedded),
+              ...pages[n].blocks.filter((b) => b.kind !== 'image'),
+            ],
           }
         })
       }
@@ -630,7 +750,7 @@ function App() {
             src: page.src,
             lang,
             mode: scanMode,
-            mixed: !!activeDoc.sourcePages?.[page.src!]?.blocks.length,
+            mixed: hasDigitalText(activeDoc.sourcePages![page.src!]),
           })
         ).json()
         const blocks: Block[] = data.blocks.map(native)
@@ -653,7 +773,11 @@ function App() {
         throw Error(
           'No se detectó texto nuevo en las imágenes. Comprueba el idioma, el fondo y la nitidez del escaneo.',
         )
-      const snapshot = { pages: list, i: first, selected: list[first].blocks[0].id }
+      const snapshot = {
+        pages: list,
+        i: first,
+        selected: list[first].blocks[0].id,
+      }
       const info =
         count +
         (count === 1 ? ' línea reconocida' : ' líneas reconocidas') +
@@ -908,7 +1032,11 @@ function App() {
       onSelect={(e) => {
         const el = e.target
         if (el instanceof HTMLTextAreaElement && selected && el.closest('.paper'))
-          setRange({ id: selected, start: el.selectionStart, end: el.selectionEnd })
+          setRange({
+            id: selected,
+            start: el.selectionStart,
+            end: el.selectionEnd,
+          })
       }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
@@ -953,7 +1081,7 @@ function App() {
           <header>
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 3.1</span>
+              <span>Pliego 3.2.1</span>
             </div>
             <i className="separator" />
             <div className="popover filename">
@@ -1053,6 +1181,24 @@ function App() {
                     <FileDown />
                     Descargar PDF
                   </button>
+                  <hr />
+                  <button onClick={() => chooseFormat('png')}>
+                    <ImageIcon />
+                    Imágenes PNG o JPG
+                  </button>
+                  <button onClick={() => chooseFormat('docx')}>
+                    <FileType />
+                    Word (.docx)
+                  </button>
+                  <button onClick={() => chooseFormat('xlsx')}>
+                    <SheetIcon />
+                    Excel (.xlsx)
+                  </button>
+                  <button onClick={() => chooseFormat('txt')}>
+                    <FileText />
+                    Texto (.txt)
+                  </button>
+                  <hr />
                   <button onClick={() => download(true)}>
                     <Save />
                     Guardar proyecto editable
@@ -1408,6 +1554,20 @@ function App() {
                 p={p}
                 b={b}
                 fonts={doc.fonts}
+                selectImage={(id) => {
+                  if (!p.ocr) return select(id)
+                  modify(
+                    {
+                      ...p,
+                      recognized: undefined,
+                      ocr: undefined,
+                      ocrMode: undefined,
+                      blocks: p.blocks.filter((item) => !item.ocr),
+                    },
+                    id,
+                  )
+                  notify('OCR desactivado en esta página. Puedes repetirlo después de mover la imagen.')
+                }}
                 close={() => setRight(false)}
                 change={change}
                 split={split}
@@ -1605,15 +1765,130 @@ function App() {
                 </div>
               </form>
             )}
+            {modal === 'convert' && (
+              <form
+                className="formatDialog"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  convert()
+                }}
+              >
+                <label>
+                  Formato
+                  <select
+                    className="field"
+                    aria-label="Formato de exportación"
+                    value={format}
+                    onChange={(e) => setFormat(e.target.value as ExportKind)}
+                  >
+                    {Object.entries(exportFormats).map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Páginas
+                  <select
+                    className="field"
+                    aria-label="Páginas para exportar"
+                    value={exportScope}
+                    onChange={(e) => {
+                      setError('')
+                      setExportScope(e.target.value)
+                    }}
+                  >
+                    <option value="all">Todo el documento ({pages.length})</option>
+                    <option value="current">Página actual ({i + 1})</option>
+                    <option value="custom">Páginas específicas</option>
+                  </select>
+                </label>
+                {exportScope === 'custom' && (
+                  <label>
+                    Números o intervalos
+                    <input
+                      autoFocus
+                      className="field"
+                      placeholder="Ej. 1-3, 5"
+                      value={exportRange}
+                      onChange={(e) => {
+                        setError('')
+                        setExportRange(e.target.value)
+                      }}
+                    />
+                  </label>
+                )}
+                {format === 'docx' && (
+                  <label>
+                    Contenido de Word
+                    <select
+                      className="field"
+                      aria-label="Contenido de Word"
+                      value={wordView}
+                      onChange={(e) => setWordView(e.target.value)}
+                    >
+                      <option value="editable">Texto y tablas editables</option>
+                      <option value="layout">Conservar diseño de cada página</option>
+                    </select>
+                  </label>
+                )}
+                {toImage && (
+                  <label>
+                    Resolución
+                    <select
+                      className="field"
+                      aria-label="Resolución"
+                      value={dpi}
+                      onChange={(e) => setDpi(Number(e.target.value))}
+                    >
+                      {[96, 150, 300].map((n) => (
+                        <option value={n} key={n}>
+                          {n} ppp
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <p>
+                  {toImage
+                    ? 'Cada página se guarda como imagen. Cuando hay varias, se agrupan en un ZIP.'
+                    : format === 'docx'
+                      ? wordView === 'layout'
+                        ? 'Cada página se inserta como imagen completa. El texto queda dentro de la imagen.'
+                        : 'Word reorganiza el texto, las tablas y las imágenes. La distribución puede variar.'
+                      : format === 'xlsx'
+                        ? 'Cada hoja incluye el texto, las tablas detectadas en celdas y una vista de la página completa.'
+                        : 'Texto en UTF-8 con las columnas de las tablas separadas por tabulaciones.'}
+                </p>
+                {!toImage &&
+                  !(format === 'docx' && wordView === 'layout') &&
+                  pages.some(
+                    (page) => !page.ocr && (page.hasImages || hasNewImage(page) || scanCandidate(page)),
+                  ) && (
+                    <p>Se usará OCR local en los escaneos. Puede tardar. Revisa las palabras reconocidas.</p>
+                  )}
+                {doc?.protected && <p>Este formato se guarda sin la contraseña del PDF.</p>}
+                {error && (
+                  <div className="error2" role="alert">
+                    {error}
+                  </div>
+                )}
+                <div className="buttons">
+                  {cancel}
+                  <button className="primary" type="submit">
+                    <Download />
+                    Exportar
+                  </button>
+                </div>
+              </form>
+            )}
             {modal === 'ocr' && (
               <>
                 <p>
                   El reconocimiento se realiza en este equipo. Revisa las palabras detectadas antes de editar.
                   {wholeScan && !scanCandidate(p) && ' Se omitirá la página actual.'}
-                  {(wholeScan
-                    ? pages.some((page) => scanCandidate(page) && hasNewImage(page))
-                    : hasNewImage(p)) &&
-                    ' Las imágenes reconocidas se integrarán en el fondo. Para moverlas de nuevo, deshaz el OCR.'}
+                  {' Ajusta las imágenes antes de corregir el texto reconocido.'}
                 </p>
                 <select
                   className="field scanScope"

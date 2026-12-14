@@ -19,6 +19,7 @@ export type Block = {
   text: string
   lines?: string[]
   data?: string
+  embedded?: boolean
   originalFont?: string
   ocr?: boolean
   native?: boolean
@@ -53,6 +54,7 @@ export type Sheet = {
   ocr?: string
   ocrMode?: string
   hasImages?: boolean
+  images?: (Area & { id: string; pixels: number[] })[]
   recognized?: Block[]
   fields?: Field[]
   fieldUpdates?: Record<string, string>
@@ -128,9 +130,19 @@ export const native = (b: Block): Block => ({
   kind: 'text',
   letterSpacing: b.letterSpacing ?? 0,
 })
+export function imageEdits(p: Sheet) {
+  const byId = new Map(p.blocks.filter((b) => b.embedded).map((b) => [b.id, b]))
+  return (p.images || [])
+    .filter((image) => !byId.has(image.id) || byId.get(image.id)?.changed)
+    .map((image) => {
+      const b = byId.get(image.id)
+      return { id: image.id, box: b ? [b.x, b.y, b.w, b.h] : null }
+    })
+}
 export function spec(p: Sheet, active?: string, draw = true) {
   return {
     src: p.src,
+    imageEdits: imageEdits(p),
     w: p.w,
     h: p.h,
     ocr: p.ocr,
@@ -141,7 +153,7 @@ export function spec(p: Sheet, active?: string, draw = true) {
       active && p.blocks.some((b) => b.id === active && b.native && !b.changed)
         ? [...p.hidden, active]
         : p.hidden,
-    items: draw ? p.blocks.filter((b) => b.changed) : [],
+    items: draw ? p.blocks.filter((b) => b.changed && !b.embedded) : [],
   }
 }
 const measure = document.createElement('canvas').getContext('2d')!
@@ -292,12 +304,33 @@ export async function project(doc: Doc) {
     type: 'application/octet-stream',
   })
 }
+export function hasDigitalText(p: Sheet) {
+  return p.blocks.some((b) => b.kind === 'text' && b.native && !b.ocr)
+}
 export function prepareDoc(doc: Doc) {
-  doc.pages = doc.pages.map((p) => ({ ...p, uid: uid(), hidden: [], blocks: p.blocks.map(native) }))
+  doc.pages = doc.pages.map((p) => ({
+    ...p,
+    uid: uid(),
+    hidden: [],
+    blocks: [
+      ...(p.images || []).map(
+        (img): Block => ({
+          ...fresh(img.x, img.y),
+          ...img,
+          kind: 'image',
+          embedded: true,
+          text: '',
+          changed: false,
+        }),
+      ),
+      ...p.blocks.map(native),
+    ],
+  }))
   doc.sourcePages = doc.pages
   return doc
 }
-export const hasNewImage = (page: Sheet) => page.blocks.some((b) => b.kind === 'image')
+export const hasNewImage = (page: Sheet) =>
+  page.blocks.some((b) => b.kind === 'image' && !b.embedded) || imageEdits(page).length > 0
 export const scanCandidate = (p: Sheet) =>
   !p.ocr &&
   !p.fields?.length &&
@@ -340,13 +373,16 @@ export async function openFile(source: Source, password = ''): Promise<Doc> {
           !/^#[a-f0-9]{6}$/i.test(b.color) ||
           typeof b.font !== 'string' ||
           ![b.x, b.y, b.w, b.h, b.size, b.lineHeight, b.letterSpacing, b.angle ?? 0].every(Number.isFinite) ||
-          (b.kind === 'image' && !b.data?.match(/^data:image\/(jpeg|png);base64,/))
+          (b.kind === 'image' && !b.embedded && !b.data?.match(/^data:image\/(jpeg|png);base64,/))
         )
           throw Error('El proyecto contiene un objeto inválido.')
         if (!doc.fonts.includes(b.font)) b.font = 'Arial'
       }
       if (p.src !== null) {
-        p.fields = doc.pages[p.src].fields
+        const base = doc.pages[p.src]
+        if (!p.images) p.blocks.unshift(...base.blocks.filter((b) => b.embedded))
+        p.images = base.images
+        p.fields = base.fields
         p.hasImages = doc.pages[p.src].hasImages
         p.blank = doc.pages[p.src].blank
       }
@@ -356,9 +392,10 @@ export async function openFile(source: Source, password = ''): Promise<Doc> {
           await api('ocr', {
             key: doc.key,
             src: p.src,
+            imageEdits: imageEdits(p),
             lang: p.ocr,
             mode: p.ocrMode,
-            mixed: !!doc.pages[p.src].blocks.length,
+            mixed: hasDigitalText(doc.pages[p.src]),
           })
         ).json()
         scanned.set(scanKey, recognition.blocks.map(native))

@@ -1420,3 +1420,35 @@ footer .separator {
     overflow: auto;
   }
 }
+
+.object.image.embedded {
+  z-index: 0;
+}
+.imageTip {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #526682;
+}
+.imageList {
+  max-height: 180px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+.imageList button {
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 12px;
+}
+.export .menu {
+  min-width: 220px;
+}
+
+.formatDialog label {
+  display: block;
+  margin-top: 16px;
+  font-weight: 550;
+}
+.formatDialog .field {
+  margin-top: 6px;
+  font-weight: 400;
+}

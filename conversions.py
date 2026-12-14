@@ -1,0 +1,291 @@
+"""Local document conversion from the same PDF revision used for printing."""
+
+import io
+import math
+import re
+import zipfile
+
+import pymupdf as fitz
+from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.shared import Pt, RGBColor
+from openpyxl import Workbook
+from openpyxl.drawing.image import Image
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+
+import embedded
+import forms_pdf
+import motor
+import ocr_local
+import pdf_tools
+import tables_pdf
+
+MIME = {
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "txt": "text/plain; charset=utf-8",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "zip": "application/zip",
+}
+
+
+def _clean(value):
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", "", str(value or ""))
+
+
+def _raster(page, kind, dpi, clip=None):
+    area = (clip or page.rect) & page.rect
+    scale = min(dpi / 72, 10000 / max(area.width, area.height), math.sqrt(32_000_000 / area.get_area()))
+    pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=area, alpha=False)
+    return pix.tobytes("jpeg" if kind == "jpg" else "png", jpg_quality=94)
+
+
+def _pictures(doc, indices, kind, dpi):
+    if dpi not in (96, 150, 300):
+        raise ValueError("Elige una resolución de 96, 150 o 300 ppp.")
+    if len(indices) == 1:
+        return _raster(doc[indices[0]], kind, dpi), MIME[kind]
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        for i in indices:
+            archive.writestr(f"Pagina-{i + 1:04d}.{kind}", _raster(doc[i], kind, dpi))
+    return out.getvalue(), MIME["zip"]
+
+
+def _grids(page, blocks):
+    result = []
+    # Strict lines recover thin borders in office documents, including cells
+    # that have a colored fill. The fallback also handles OCR and aligned text.
+    if not page.rotation:
+        try:
+            for table in page.find_tables(strategy="lines_strict").tables:
+                if (
+                    table.row_count >= 2
+                    and table.col_count >= 2
+                    and table.row_count * table.col_count <= 4096
+                ):
+                    values = table.extract()
+                    if any(any(row) for row in values):
+                        result.append((fitz.Rect(table.bbox), values))
+        except (ValueError, RuntimeError, IndexError, TypeError, ZeroDivisionError):
+            pass
+    for table in tables_pdf.detect(page, blocks):
+        rect = tables_pdf._bounds(table)
+        if any(rect.intersects(other) for other, _ in result):
+            continue
+        if any(c.get("locked") for c in table["cells"]):
+            continue
+        values = [[""] * table["cols"] for _ in range(table["rows"])]
+        for c in table["cells"]:
+            values[c["row"]][c["col"]] = c["text"]
+        if any(any(row) for row in values):
+            result.append((rect, values))
+    return result
+
+
+def _segments(page, blocks, pictures, recognized=False):
+    if not blocks:
+        blocks = [
+            dict(id=str(i), x=x, y=y, w=r - x, h=b - y, text=text, angle=0)
+            for i, (x, y, r, b, text, _, kind) in enumerate(page.get_text("blocks", sort=True))
+            if kind == 0 and text.strip()
+        ]
+    # Also handle a scan with a digital page number or a newly added text box.
+    # OCR is local and temporary; never change the editor's recognition state.
+    images = page.get_image_info()
+    coverage = (
+        sum((fitz.Rect(item["bbox"]) * motor._rotation(page) & page.rect).get_area() for item in images)
+        / page.rect.get_area()
+    )
+    if not recognized and (coverage >= 0.25 or (not blocks and (images or page.get_contents()))):
+        try:
+            found = ocr_local.recognize(page)
+            if blocks:
+                found = ocr_local.mixed_scan(page, found, blocks)
+            blocks = list(blocks)
+            for line in found:
+                pos = next((n for n, b in enumerate(blocks) if b["y"] > line["y"]), len(blocks))
+                blocks.insert(pos, line)
+        except (ValueError, RuntimeError) as exc:
+            raise ValueError(
+                f"No se pudo reconocer la página {page.number + 1}. Revisa el escaneo."
+            ) from exc
+    # Keep the user's reading order. Insert each table in place of its text.
+    grids = _grids(page, blocks)
+    included = set()
+    segments = []
+    for block in blocks:
+        box = tables_pdf._bounds(block)
+        middle = (box.tl + box.br) * 0.5
+        table = next((n for n, (area, _) in enumerate(grids) if middle in area), None)
+        if table is None:
+            segments.append((box.y0, "text", block))
+        elif table not in included:
+            included.add(table)
+            segments.append((grids[table][0].y0, "table", grids[table][1]))
+    for n, (rect, rows) in enumerate(grids):
+        if n not in included:
+            segments.append((rect.y0, "table", rows))
+    if pictures:
+        seen = set()
+        for item in embedded.placements(page):
+            rect = tables_pdf._bounds(item) & page.rect
+            key = tuple(round(x) for x in rect)
+            if min(rect.width, rect.height) < 2 or key in seen:
+                continue
+            if blocks and rect.get_area() > 0.8 * page.rect.get_area():
+                continue
+            seen.add(key)
+            pos = next((j for j, s in enumerate(segments) if s[0] > rect.y0), len(segments))
+            segments.insert(pos, (rect.y0, "picture", rect))
+    fields = (
+        [
+            [f["label"] or f["name"], f["value"]]
+            for f in forms_pdf.extract(page)
+            if f["kind"] != "unsupported"
+        ]
+        if page.parent.is_form_pdf
+        else []
+    )
+    if fields:
+        segments.append((page.rect.height, "table", [["Campo", "Valor"], *fields]))
+    return segments
+
+
+def _word(document, page, segments):
+    if not segments:
+        segments = [(0, "picture", page.rect)]
+    for _, kind, value in segments:
+        if kind == "picture":
+            width = min(value.width, 468, 630 * value.width / value.height)
+            document.add_picture(io.BytesIO(_raster(page, "png", 150, value)), width=Pt(width))
+        elif kind == "table":
+            table = document.add_table(rows=0, cols=len(value[0]))
+            table.style = "Table Grid"
+            for n, row in enumerate(value):
+                for cell, text in zip(table.add_row().cells, row):
+                    run = cell.paragraphs[0].add_run(_clean(text))
+                    run.bold = n == 0
+                    run.font.size = Pt(9)
+            document.add_paragraph()
+        else:
+            paragraph = document.add_paragraph()
+            run = paragraph.add_run(_clean(value["text"]).strip())
+            run.bold, run.italic = bool(value.get("bold")), bool(value.get("italic"))
+            run.font.size = Pt(min(36, max(8, value.get("size", 11))))
+            color = value.get("color", "")
+            if re.fullmatch("#[0-9a-fA-F]{6}", color) and color.lower() != "#ffffff":
+                run.font.color.rgb = RGBColor.from_string(color[1:])
+
+
+def _rows(segments):
+    for _, kind, value in segments:
+        if kind == "table":
+            yield [[_clean(cell) for cell in row] for row in value]
+        elif kind == "text":
+            yield [[_clean(value["text"]).strip()]]
+
+
+def _excel(sheet, segments):
+    groups = list(_rows(segments))
+    width = max((len(g[0]) for g in groups), default=1)
+    sheet.sheet_view.showGridLines = False
+    for n in range(1, width + 1):
+        sheet.column_dimensions[get_column_letter(n)].width = 32 if width > 1 else 95
+    line = 1
+    for group in groups:
+        for n, row in enumerate(group):
+            heading = len(group) > 1 and n == 0
+            if len(row) == 1 and width > 1:
+                sheet.merge_cells(start_row=line, end_row=line, start_column=1, end_column=width)
+            for col, value in enumerate(row, 1):
+                cell = sheet.cell(line, col, value)
+                # Values from PDFs are literal content, including leading "=".
+                cell.data_type = "s"
+                cell.alignment = Alignment(wrap_text=True, vertical="center")
+                cell.font = Font(
+                    name="Calibri", size=11, bold=heading, color="FFFFFF" if heading else "193452"
+                )
+                if heading or n % 2:
+                    cell.fill = PatternFill("solid", fgColor="21436D" if heading else "EDF3FA")
+            span = 29 if len(row) > 1 else (90 if width == 1 else width * 29)
+            lines = max(
+                sum(max(1, math.ceil(len(part) / span)) for part in text.split("\n")) for text in row
+            )
+            sheet.row_dimensions[line].height = min(400, 17 * lines + 9)
+            line += 1
+        if len(group) > 1:
+            line += 1
+
+
+def _word_page(word, page, new_page):
+    # Use a single inline image per paragraph, with space for the baseline.
+    p = word.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.page_break_before = new_page
+    p.paragraph_format.space_after = p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.line_spacing = 1
+    scale = min(576 / page.rect.width, 740 / page.rect.height)
+    p.add_run().add_picture(
+        io.BytesIO(_raster(page, "png", 150)),
+        width=Pt(page.rect.width * scale),
+        height=Pt(page.rect.height * scale),
+    )
+
+
+def _excel_page(sheet, page):
+    image = Image(io.BytesIO(_raster(page, "png", 96)))
+    scale = min(1, 660 / image.width, 900 / image.height)
+    image.width, image.height = image.width * scale, image.height * scale
+    sheet.add_image(image, get_column_letter(sheet.max_column + 2) + "1")
+
+
+def convert(doc, req):
+    kind = req["format"]
+    indices = pdf_tools._selection(req.get("range", ""), len(doc))
+    if kind in ("png", "jpg"):
+        return _pictures(doc, indices, kind, req.get("dpi", 150))
+    if kind not in ("txt", "docx", "xlsx"):
+        raise ValueError("Formato de exportación desconocido.")
+    out = io.BytesIO()
+    layout = kind == "docx" and req.get("wordView") == "layout"
+    if kind == "docx":
+        word = Document()
+        word.styles["Normal"].paragraph_format.space_after = Pt(4)
+        section = word.sections[0]
+        section.left_margin = section.right_margin = Pt(54)
+        section.top_margin = section.bottom_margin = Pt(44)
+        if layout:
+            section.page_width, section.page_height = Pt(612), Pt(792)
+            section.left_margin = section.right_margin = Pt(16)
+            section.top_margin = section.bottom_margin = Pt(16)
+    if kind == "xlsx":
+        book = Workbook()
+        book.remove(book.active)
+    for n, i in enumerate(indices):
+        page = doc[i]
+        if layout:
+            _word_page(word, page, n > 0)
+            continue
+        recognized = bool(req.get("pages") and req["pages"][i].get("ocr"))
+        segments = _segments(page, req["content"][i], kind == "docx", recognized)
+        if kind == "docx":
+            if n:
+                word.add_page_break()
+            _word(word, page, segments)
+        elif kind == "xlsx":
+            sheet = book.create_sheet(f"Página {i + 1}")
+            _excel(sheet, segments)
+            _excel_page(sheet, page)
+        else:
+            lines = ["\t".join(row) for group in _rows(segments) for row in group]
+            text = ("\ufeff" if not n else "\n\n") + f"Página {i + 1}\n\n"
+            text += "\n".join(lines) if lines else "[Sin texto reconocido]"
+            out.write(text.encode("utf-8"))
+    if kind == "docx":
+        word.save(out)
+    if kind == "xlsx":
+        book.save(out)
+    return out.getvalue(), MIME[kind]

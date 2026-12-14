@@ -26,6 +26,8 @@ import semantic
 import pdf_tools
 import forms_pdf
 import tables_pdf
+import embedded
+import conversions
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder=None)
@@ -160,10 +162,10 @@ def register_pdf(data, name, password):
             items = motor.extract(page)
             # Resources may be shared with a duplicate page. Only count images
             # actually drawn here, including inline images with no resource ID.
-            images = bool(page.get_image_info())
+            images = embedded.placements(page)
             fields = forms_pdf.extract(page) if doc.is_form_pdf else []
             session.pages.append(dict(src=page.number, w=page.rect.width, h=page.rect.height,
-                                      fields=fields, blocks=public(items), hasImages=images,
+                                      fields=fields, blocks=public(items), hasImages=bool(images), images=images,
                                       blank=not (items or fields or images or page.get_contents() or page.first_annot)))
             session.index.append({block["id"]: block for block in items})
     key = secrets.token_urlsafe(24)
@@ -204,25 +206,6 @@ def source_index(session, src):
     return src
 
 
-def mixed_scan(page, blocks, originals):
-    """In a hybrid PDF, keep only raster words clear of existing PDF text."""
-    images = [fitz.Rect(img["bbox"]) * motor._rotation(page) for img in page.get_image_info()]
-    existing = []
-    for item in originals:
-        x, y = item["x"], item["y"]
-        area = fitz.Rect(0, 0, item["w"], item["h"]) * fitz.Matrix(item.get("angle", 0))
-        existing.append(area + (x, y, x, y))
-    def valid(line):
-        for box, _ in line["_masks"]:
-            word = fitz.Rect(box)
-            if not any((word & rect).get_area() > .7 * word.get_area() for rect in images):
-                return False
-            if any(word.intersects(rect) for rect in existing):
-                return False
-        return True
-    return [b for b in blocks if valid(b)]
-
-
 @app.post("/api/ocr-images")
 def ocr_images():
     """Insert pending images into a temporary PDF base, leaving text and form edits live."""
@@ -244,9 +227,9 @@ def ocr_images():
                         src = len(doc) - 1
                     page = doc[src]
                 images = sheet["items"]
-                if not images or any(item.get("kind") != "image" for item in images):
+                if not (images or sheet.get("imageEdits")) or any(item.get("kind") != "image" for item in images):
                     abort(422, "La página no contiene imágenes nuevas.")
-                paint(page, session, {"src": None, "items": images}, True)
+                paint(page, session, {"src": None, "items": images, "imageEdits": sheet.get("imageEdits")}, True)
                 sources.append(page.number)
             data = doc.tobytes(garbage=3, deflate=True, encryption=fitz.PDF_ENCRYPT_KEEP)
         revision = register_pdf(data, session.name, session.password)
@@ -276,7 +259,7 @@ def ocr():
                 page = doc[src]
                 blocks = ocr_local.recognize(page, lang, mode)
                 if mixed:
-                    blocks = mixed_scan(page, blocks, session.pages[src]["blocks"])
+                    blocks = ocr_local.mixed_scan(page, blocks, session.pages[src]["blocks"])
                 session.scans[token] = {b["id"]: b for b in blocks}
         if not mixed:
             session.index[src] = session.scans[token]
@@ -319,6 +302,7 @@ def place(page, change):
 
 
 def paint(page, session, spec, draw):
+    embedded.edit(page, spec.get("imageEdits"))
     src = spec["src"]
     if src is not None:
         idx = index_for(session, spec)
@@ -402,7 +386,7 @@ def export_pdf(session, specs):
             abort(422, "Incluye al menos una página.")
         if (len(specs) == len(session.pages) and
                 all(p["src"] == i and not p["hidden"] and not p["items"] and not p.get("ocr")
-                    and not p.get("fields") and not p.get("newFields")
+                    and not p.get("fields") and not p.get("newFields") and not p.get("imageEdits")
                     for i, p in enumerate(specs))):
             return session.data
         with session.open() as doc:
@@ -450,6 +434,22 @@ def export_pdf(session, specs):
                 doc.subset_fonts()
             data = doc.tobytes(garbage=4, deflate=True, encryption=fitz.PDF_ENCRYPT_KEEP)
         return data
+
+
+@app.post("/api/convert")
+def convert():
+    req = request.json
+    with LOCK:
+        session = lookup(req["key"])
+        with session.open() as source:
+            if not source.permissions & fitz.PDF_PERM_COPY and not source.authenticate(session.password) & 4:
+                abort(403, "Este documento requiere permiso para copiar el contenido.")
+        data = export_pdf(session, req["pages"])
+        with fitz.open("pdf", data) as doc:
+            if doc.needs_pass and not doc.authenticate(session.password):
+                abort(401, "No se pudo abrir la versión editada.")
+            content, mime = conversions.convert(doc, req)
+        return Response(content, mimetype=mime)
 
 
 @app.post("/api/tools")
@@ -507,7 +507,7 @@ def generate():
 def main():
     from waitress import create_server
     parser = argparse.ArgumentParser(description="Pliego · Editor de PDF local")
-    parser.add_argument("--port", type=int, default=5191 if getattr(sys, "frozen", False) else 5186)
+    parser.add_argument("--port", type=int, default=5193 if getattr(sys, "frozen", False) else 5186)
     parser.add_argument("--server", action="store_true", help="Solo servidor para desarrollo")
     args = parser.parse_args()
     try:
