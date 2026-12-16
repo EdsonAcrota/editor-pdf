@@ -1,15 +1,15 @@
 # Pliego 3.2.1 · Editor de PDF para Windows
 
-Edita texto e imágenes, organiza páginas, rellena formularios y exporta a PDF, Word, Excel, PNG, JPG o texto. Pliego abre en el navegador y procesa el PDF en tu equipo. Incluye dos documentos de ejemplo y OCR en español e inglés.
+Este fork de [Pliego](https://github.com/jceronch1/editor-pdf) incorpora un administrador de sellos, marcas de agua con imágenes, encabezados e inversión del orden de las páginas. El PDF y las fotos se procesan en tu equipo.
 
-![Pliego 3.2.1 con una imagen seleccionada y la barra de herramientas visible](capturas/Imagenes.png)
+![Administrador de sellos con una vista previa en el PDF](capturas/Sellos.png)
 
 ## Cómo abrir Pliego en Windows
 
 Instala **Python 3.12**, **Node.js 22.12 o posterior** y **Git**. Abre PowerShell y ejecuta:
 
 ```powershell
-git clone https://github.com/jceronch1/editor-pdf.git
+git clone https://github.com/EdsonAcrota/editor-pdf.git
 Set-Location editor-pdf
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -25,6 +25,16 @@ Abre el [ejemplo Taller de arquitectura](http://127.0.0.1:5193/?ejemplo=estructu
 1. Pulsa **Abrir PDF** o arrastra el archivo a la ventana.
 2. Haz clic en el texto que quieres cambiar. Usa **Propiedades** para ajustar la fuente, el tamaño o el color. Pulsa **Añadir texto** para insertar un cuadro nuevo.
 3. Pulsa **Vista previa** para revisar la página y **Exportar PDF** para guardar una copia con los cambios. Si vas a seguir editando después, guarda un **proyecto editable** desde el menú de exportación.
+
+### Sellar un documento
+
+1. Pulsa **Sellos → Añadir foto del sello** y elige una foto del sello sobre papel blanco. Pliego elimina el fondo, recorta los márgenes y guarda el PNG transparente en el navegador.
+2. Elige las páginas. Por defecto se sella la actual. Escribe `1-3, 5` para seleccionar varias o deja el campo vacío para sellarlas todas.
+3. Ajusta posición, ancho y opacidad en la vista previa. Pulsa **Aplicar al PDF** o **Descargar copia**.
+
+Para reutilizar un sello en otro navegador, guárdalo con **Descargar PNG**. También puedes renombrarlo o quitarlo de la biblioteca. Para usarlo como marca de agua, elige **Marca de agua → Sello**.
+
+**Invertir orden** cambia el orden de todas las hojas en un clic. Para numerarlas según el orden final, aplica después **Encabezado** con un texto como `Informe · {página} de {total}`.
 
 ### Mover, redimensionar o eliminar imágenes
 

@@ -1375,6 +1375,13 @@ function App() {
                 setMenu('')
                 setEditing(false)
                 setToast('')
+                if (action === 'reverse') {
+                  if (pages.length < 2) return notify('El documento tiene una sola página.')
+                  apply({ pages: [...pages].reverse(), i: pages.length - 1 - i })
+                  setMode('edit')
+                  notify('Orden invertido · Ctrl+Z para deshacer')
+                  return
+                }
                 setTools(action)
               }}
             />

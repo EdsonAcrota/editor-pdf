@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react'
 import { readingOrder } from './structureModel'
+import { StampManager, type StampEntry } from './StampManager'
 import {
   FileStack,
   Scissors,
   RotateCw,
   Hash,
   Stamp,
+  Droplets,
+  PanelTop,
+  ArrowDownUp,
   LockKeyhole,
   FileDown,
   FileDiff,
@@ -32,8 +36,11 @@ const tools = [
     'Selección',
   ],
   ['rotate', 'Girar páginas', 'Cambia la orientación del papel.', RotateCw, 'Girado'],
+  ['reverse', 'Invertir orden', 'Invierte el orden de las páginas.', ArrowDownUp, 'Invertido'],
   ['number', 'Numerar páginas', 'Coloca un número consecutivo al pie.', Hash, 'Numerado'],
-  ['watermark', 'Marca de agua', 'Añade texto diagonal semitransparente.', Stamp, 'Con marca'],
+  ['header', 'Encabezado', 'Añade texto en el margen superior de las páginas.', PanelTop, 'Con encabezado'],
+  ['stamp', 'Sellos', 'Quita el fondo blanco de una foto y coloca el sello en el PDF.', Stamp, 'Sellado'],
+  ['watermark', 'Marca de agua', 'Superpón texto o un sello semitransparente.', Droplets, 'Con marca'],
   [
     'protect',
     'Proteger PDF',
@@ -45,13 +52,14 @@ const tools = [
   ['compare', 'Comparar versiones', 'Revisa las diferencias de texto por página.', FileDiff, 'Comparación'],
   ['txt', 'Extraer texto', 'Revisa y copia el texto en orden de lectura.', FileText, 'Texto'],
 ] as const
-export type Action = (typeof tools)[number][0]
+type Tool = (typeof tools)[number][0]
+export type Action = Exclude<Tool, 'reverse'>
 type Diff = {
   total: number
   truncated: boolean
   pages: { number: number; added: string[]; removed: string[] }[]
 }
-export function ToolBar({ pick }: { pick: (action: Action) => void }) {
+export function ToolBar({ pick }: { pick: (action: Tool) => void }) {
   return (
     <div className="documentBar" id="documentToolbar" role="toolbar" aria-label="Herramientas del documento">
       {tools.map(([action, label, , Icon], n) => (
@@ -60,7 +68,7 @@ export function ToolBar({ pick }: { pick: (action: Action) => void }) {
           key={action}
           title={label}
           onClick={() => pick(action)}
-          className={n < 3 ? 'pageAction' : n < 5 ? 'stampAction' : n < 7 ? 'fileAction' : 'readAction'}
+          className={n < 4 ? 'pageAction' : n < 8 ? 'stampAction' : n < 10 ? 'fileAction' : 'readAction'}
         >
           <Icon />
           <span>{label}</span>
@@ -84,15 +92,24 @@ const kb = (bytes: number) =>
   bytes > 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.ceil(bytes / 1024) + ' KB'
 
 export function Toolbox({ doc, pages, current, close, discuss, go, action, commit }: Props) {
-  const [range, setRange] = useState(action === 'extract' ? String(current + 1) : ''),
+  const [range, setRange] = useState(action === 'extract' || action === 'stamp' ? String(current + 1) : ''),
     [degrees, setDegrees] = useState(90)
   const [file, setFile] = useState<File>(),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const [start, setStart] = useState('1'),
-    [position, setPosition] = useState('right')
-  const [mark, setMark] = useState('BORRADOR'),
-    [opacity, setOpacity] = useState(0.2)
+    [position, setPosition] = useState(action === 'header' ? 'center' : 'right')
+  const [mark, setMark] = useState(action === 'header' ? '' : 'BORRADOR'),
+    [opacity, setOpacity] = useState(action === 'stamp' ? 1 : 0.2)
+  const [size, setSize] = useState(12)
+  const [angle, setAngle] = useState(30)
+  const [useStamp, setUseStamp] = useState(action === 'stamp')
+  const [stamp, setStamp] = useState<StampEntry>()
+  const [width, setWidth] = useState(action === 'stamp' ? 25 : 60)
+  const [anchor, setAnchor] = useState(action === 'stamp' ? 8 : 4)
+  const first = Number(range.trim().split(/[,–—-]/)[0]) - 1
+  const previewIndex = pages[first] ? first : current
+  const disabled = busy || (useStamp && !stamp)
   const [password, setPassword] = useState(''),
     [repeat, setRepeat] = useState('')
   const [diff, setDiff] = useState<Diff>(),
@@ -137,7 +154,7 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
   const textFile = (s: string) =>
     save(new Blob(['\ufeff', s], { type: 'text/plain;charset=UTF-8' }), name + '.txt')
   async function run(apply = true) {
-    if (busy) return
+    if (disabled) return
     setError('')
     setDone('')
     setBusy(true)
@@ -150,7 +167,8 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
       if (action === 'protect' && (!password || password !== repeat))
         throw Error('Introduce dos veces la misma contraseña.')
       if ((action === 'merge' || action === 'compare') && !file) throw Error('Selecciona el segundo PDF.')
-      if (action === 'watermark' && !mark.trim()) throw Error('Escribe una marca de agua.')
+      if (action === 'watermark' && !useStamp && !mark.trim()) throw Error('Escribe una marca de agua.')
+      if (action === 'header' && !mark.trim()) throw Error('Escribe un encabezado.')
       if (action === 'number' && (!start || !Number.isInteger(+start)))
         throw Error('El número de inicio debe ser entero.')
       const data = new FormData()
@@ -165,10 +183,15 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
           position,
           text: mark,
           opacity,
+          size,
+          angle,
+          width,
+          anchor,
           password: action === 'protect' ? password : undefined,
         }),
       )
-      data.set('action', action)
+      data.set('action', useStamp ? 'stamp' : action)
+      if (useStamp && stamp) data.set('extra', stamp.png, 'sello.png')
       data.set('current', String(current))
       if (apply && canApply) data.set('apply', '1')
       if (file) data.set('extra', file)
@@ -226,7 +249,7 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
       }}
     >
       <div
-        className={'toolbox ' + (!diff && action !== 'txt' ? 'toolStep' : '')}
+        className={'toolbox ' + (useStamp ? 'stampStep' : !diff && action !== 'txt' ? 'toolStep' : '')}
         role="dialog"
         aria-modal="true"
         aria-label="Herramientas PDF"
@@ -322,7 +345,7 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
                 />
               </label>
             )}
-            {action && ['number', 'watermark', 'extract', 'rotate'].includes(action) && (
+            {['number', 'watermark', 'stamp', 'header', 'extract', 'rotate'].includes(action) && (
               <label>
                 Páginas
                 <input
@@ -343,17 +366,46 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
                 ))}
               </div>
             )}
-            {action === 'number' && (
+            {action === 'header' && (
+              <label>
+                Texto del encabezado
+                <input
+                  className="field"
+                  placeholder="Informe · {página} de {total}"
+                  maxLength={160}
+                  value={mark}
+                  onChange={(e) => setMark(e.target.value)}
+                />
+                <small>
+                  Usa {'{página}'} para el número de página y {'{total}'} para el total del PDF.
+                </small>
+              </label>
+            )}
+            {(action === 'number' || action === 'header') && (
               <div className="row">
-                <label>
-                  Comenzar en
-                  <input
-                    className="field"
-                    type="number"
-                    value={start}
-                    onChange={(e) => setStart(e.target.value)}
-                  />
-                </label>
+                {action === 'header' ? (
+                  <label>
+                    Tamaño (pt)
+                    <input
+                      className="field"
+                      type="number"
+                      min={8}
+                      max={36}
+                      value={size || ''}
+                      onChange={(e) => setSize(+e.target.value)}
+                    />
+                  </label>
+                ) : (
+                  <label>
+                    Comenzar en
+                    <input
+                      className="field"
+                      type="number"
+                      value={start}
+                      onChange={(e) => setStart(e.target.value)}
+                    />
+                  </label>
+                )}
                 <label>
                   Posición
                   <select className="field" value={position} onChange={(e) => setPosition(e.target.value)}>
@@ -365,6 +417,40 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
               </div>
             )}
             {action === 'watermark' && (
+              <div className="segments">
+                <button
+                  disabled={busy}
+                  aria-pressed={!useStamp}
+                  onClick={() => {
+                    setUseStamp(false)
+                    setOpacity(Math.min(opacity, 0.8))
+                  }}
+                >
+                  Texto
+                </button>
+                <button disabled={busy} aria-pressed={useStamp} onClick={() => setUseStamp(true)}>
+                  Sello
+                </button>
+              </div>
+            )}
+            {useStamp && (
+              <StampManager
+                session={doc.key}
+                page={pages[previewIndex]}
+                number={previewIndex + 1}
+                stamp={stamp}
+                choose={setStamp}
+                busy={busy}
+                setBusy={setBusy}
+                width={width}
+                setWidth={setWidth}
+                anchor={anchor}
+                setAnchor={setAnchor}
+                opacity={opacity}
+                setOpacity={setOpacity}
+              />
+            )}
+            {action === 'watermark' && !useStamp && (
               <>
                 <label>
                   Texto
@@ -374,6 +460,14 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
                     maxLength={100}
                     onChange={(e) => setMark(e.target.value)}
                   />
+                </label>
+                <label>
+                  Inclinación
+                  <select className="field" value={angle} onChange={(e) => setAngle(+e.target.value)}>
+                    <option value={0}>Horizontal</option>
+                    <option value={30}>Diagonal · 30°</option>
+                    <option value={45}>Diagonal · 45°</option>
+                  </select>
                 </label>
                 <label>
                   Opacidad · {Math.round(100 * opacity)} %
@@ -450,7 +544,7 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
                 {done ? 'Listo' : 'Cancelar'}
               </button>
               {canApply && (
-                <button className="outline" disabled={busy} onClick={() => run(false)}>
+                <button className="outline" disabled={disabled} onClick={() => run(false)}>
                   <ArrowDownToLine /> Descargar copia
                 </button>
               )}
@@ -476,7 +570,7 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
                   Copiar texto
                 </button>
               ) : (
-                <button className="primary" disabled={busy} onClick={() => run()}>
+                <button className="primary" disabled={disabled} onClick={() => run()}>
                   {busy ? <LoaderCircle className="spin" /> : <Check />}
                   {action === 'compare' ? 'Comparar ahora' : 'Aplicar al PDF'}
                 </button>

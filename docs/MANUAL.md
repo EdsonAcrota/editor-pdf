@@ -6,7 +6,7 @@ Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-
 
 La barra de herramientas aparece bajo las opciones de edición. Pulsa **Herramientas** para ocultarla o mostrarla. Selecciona una acción y pulsa **Aplicar al PDF**. Por ejemplo, gira la página 2, añade una marca de agua y numera las páginas. Podrás seguir editando sin descargar ni volver a abrir el documento entre pasos. **Ctrl+Z** deshace una operación y **Ctrl+Y** la recupera. Al terminar pulsa **Exportar PDF** para guardar el resultado en el disco. El archivo original permanece intacto.
 
-![Barra con las nueve herramientas](../capturas/Herramientas.png)
+![Barra de herramientas](../capturas/Herramientas.png)
 
 ## Mover, redimensionar o borrar una imagen del PDF
 
@@ -111,14 +111,27 @@ Las operaciones se aplican a la edición actual. Para trabajar con un intervalo 
 | Unir PDF | Añade otro PDF al final. |
 | Extraer páginas | Genera un PDF con las páginas elegidas, en el orden indicado. |
 | Girar páginas | Cambia la orientación de las hojas en pasos de 90°. |
+| Invertir orden | Coloca la última hoja primero y la primera al final. Mantiene a la vista la hoja actual. Se aplica directamente y se deshace con Ctrl+Z. |
 | Numerar páginas | Añade números al pie con posición y número inicial configurables. |
-| Marca de agua | Añade texto diagonal con opacidad regulable. |
+| Encabezado | Coloca una línea de texto arriba, alineada a la izquierda, al centro o a la derecha. Admite `{página}` y `{total}`. |
+| Sellos | Limpia fotos, guarda PNG transparentes y los coloca en las páginas indicadas. |
+| Marca de agua | Añade un sello o texto horizontal o diagonal, con opacidad regulable. |
 | Proteger PDF | Crea una copia con contraseña de apertura y cifrado AES-256. |
 | Comprimir PDF | Optimiza los datos y puede reducir la resolución de imágenes grandes. En archivos cifrados se conserva la resolución. Si no se reduce el tamaño, mantiene los bytes de entrada. |
 | Comparar versiones | Compara líneas de texto por número de página, con informe descargable y análisis opcional por IA. No detecta cambios puramente visuales. |
 | Extraer texto | Muestra el texto y permite copiarlo o descargarlo en TXT. |
 
-![Opciones para aplicar una marca al PDF abierto](../capturas/Aplicar.png)
+### Administrador de sellos
+
+En **Sellos**, pulsa **Añadir foto del sello**. Usa una foto JPG, PNG o WebP de hasta 20 MB y 36 megapíxeles. Fotografía solo el sello sobre papel blanco, de frente y con luz uniforme. Las sombras fuertes y otros trazos pueden quedar en el resultado.
+
+El administrador elimina el blanco y guarda un PNG transparente en el navegador. Elige el sello por nombre y comprueba el resultado sobre la página. La vista previa muestra la primera página del intervalo o la actual si el campo está vacío. Puedes elegir nueve posiciones, cambiar el ancho y regular la opacidad. Después de aplicar el sello, puedes moverlo como una imagen.
+
+La biblioteca pertenece al perfil del navegador y a la dirección local del editor, incluido el puerto. Descarga los PNG antes de borrar los datos del sitio o cambiar de navegador. Eliminar un sello de la biblioteca deja intactos los documentos ya sellados. Un sello gráfico no acredita una firma digital.
+
+![Vista previa del sello sobre una página](../capturas/Sellos.png)
+
+Para un encabezado, elige un tamaño de 8 a 36 puntos. Si no cabe, Pliego reduce el tamaño para mantener una sola línea. Comprueba que el margen superior esté libre. Los números corresponden al orden del PDF cuando aplicas el encabezado.
 
 ## Cómo trabajar con texto
 
@@ -196,6 +209,7 @@ $env:PLIEGO_URL='http://127.0.0.1:5210/'
 npm.cmd test
 node tests/explorar.mjs
 node tests/herramientas.mjs
+node tests/sellos.mjs
 node tests/directo.mjs
 node tests/imagenes.mjs
 node tests/lotes.mjs

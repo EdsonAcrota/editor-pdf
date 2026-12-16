@@ -24,6 +24,7 @@ import ocr_local
 import ai_engine
 import semantic
 import pdf_tools
+import stamps
 import forms_pdf
 import tables_pdf
 import embedded
@@ -452,6 +453,13 @@ def convert():
         return Response(content, mimetype=mime)
 
 
+@app.post("/api/stamps/clean")
+def clean_stamp():
+    lookup(request.form["key"])
+    with LOCK:
+        return Response(stamps.clean(request.files["photo"].read(20 * 1024**2 + 1)), mimetype="image/png")
+
+
 @app.post("/api/tools")
 def tools():
     session = lookup(request.form["key"])
@@ -470,7 +478,7 @@ def tools():
                 return jsonify(unchanged=True)
             password = options["password"] if action == "protect" else session.password
             focus = request.form.get("current", type=int)
-            if action in ("rotate", "number", "watermark"):
+            if action in ("rotate", "number", "watermark", "stamp", "header"):
                 selected = pdf_tools._selection(options.get("range", ""), len(specs))
                 if focus not in selected:
                     focus = selected[0]

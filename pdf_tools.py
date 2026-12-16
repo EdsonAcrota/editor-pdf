@@ -7,6 +7,7 @@ import re
 from unicodedata import normalize
 
 import pymupdf as fitz
+import stamps
 
 
 def _selection(value, count):
@@ -107,9 +108,19 @@ def _number(page, label, position):
                      color=(.18, .22, .28))
 
 
-def _watermark(page, text, opacity, font):
+def _header(page, text, font, position, size):
     w, h = page.rect.width, page.rect.height
-    angle = 30
+    margin = min(32, w * .06)
+    unit = font.text_length(text, fontsize=1)
+    size = min(size, h * .06, (w - 2 * margin) / max(unit, .01))
+    length = size * unit
+    x = {"left": margin, "center": (w - length) / 2, "right": w - margin - length}[position]
+    origin = fitz.Point(x, min(18, h * .03) + font.ascender * size)
+    _overlay(page, text, font, size, origin, fitz.Matrix(1, 1), 1)
+
+
+def _watermark(page, text, opacity, font, angle):
+    w, h = page.rect.width, page.rect.height
     s, c = sin(radians(angle)), cos(radians(angle))
     length = font.text_length(text, fontsize=1)
     height = font.ascender - font.descender
@@ -118,7 +129,11 @@ def _watermark(page, text, opacity, font):
     baseline = fitz.Point((w - length * size) / 2, (h + size * (font.ascender + font.descender)) / 2)
     turn = (fitz.Matrix(1, 0, 0, 1, -w / 2, -h / 2) * fitz.Matrix(-angle) *
             fitz.Matrix(1, 0, 0, 1, w / 2, h / 2))
-    # Aplicar la diagonal sobre las coordenadas visibles y compensar el
+    _overlay(page, text, font, size, baseline, turn, opacity)
+
+
+def _overlay(page, text, font, size, baseline, turn, opacity):
+    # Aplicar el texto sobre las coordenadas visibles y compensar el
     # desplazamiento adicional de TextWriter en páginas recortadas.
     inverse, rotation = page.derotation_matrix, page.rotation
     if rotation:
@@ -196,7 +211,7 @@ def process(data: bytes, action: str, options: dict, extra: bytes | None = None,
                 doc.rewrite_images(dpi_threshold=240, dpi_target=180, quality=85, bitonal=False)
             compact = _save(doc, password, encrypted, compress=True)
             return compact if len(compact) < len(data) else data
-        elif action in ("extract", "rotate", "number", "watermark"):
+        elif action in ("extract", "rotate", "number", "watermark", "stamp", "header"):
             indices = _selection(options.get("range", ""), len(doc))
             if action == "extract":
                 if indices == list(range(len(doc))):
@@ -224,8 +239,25 @@ def process(data: bytes, action: str, options: dict, extra: bytes | None = None,
                     raise ValueError("Indica un número entero y una posición de pie de página.")
                 for n, i in enumerate(indices, start):
                     _number(doc[i], str(n), position)
+            elif action == "stamp":
+                stamps.place(doc, indices, extra, options)
+            elif action == "header":
+                text, size = options.get("text"), options.get("size", 12)
+                position = options.get("position", "center")
+                if not isinstance(text, str) or not text.strip() or len(text) > 160:
+                    raise ValueError("Escribe un encabezado de hasta 160 caracteres.")
+                if type(size) is not int or not 8 <= size <= 36 or position not in ("left", "center", "right"):
+                    raise ValueError("Revisa la alineación y el tamaño del encabezado.")
+                font = fitz.Font("hebo")
+                text = normalize("NFC", " ".join(text.split()))
+                for i in indices:
+                    label = text.replace("{página}", str(i + 1)).replace("{total}", str(len(doc)))
+                    _header(doc[i], label, font, position, size)
             else:
                 text, opacity = options.get("text"), options.get("opacity", .2)
+                angle = options.get("angle", 30)
+                if type(angle) is not int or angle not in (0, 30, 45):
+                    raise ValueError("Elige una inclinación de 0, 30 o 45 grados.")
                 if not isinstance(text, str) or not text.strip():
                     raise ValueError("Escribe el texto de la marca de agua.")
                 if not isinstance(opacity, (float, int)) or not .05 <= opacity <= .8:
@@ -233,7 +265,7 @@ def process(data: bytes, action: str, options: dict, extra: bytes | None = None,
                 text = normalize("NFC", " ".join(text.split()))
                 font = fitz.Font("hebo")
                 for i in indices:
-                    _watermark(doc[i], text, opacity, font)
+                    _watermark(doc[i], text, opacity, font, angle)
         else:
             raise ValueError("Operación de PDF no reconocida.")
         return _save(doc, password, encrypted)

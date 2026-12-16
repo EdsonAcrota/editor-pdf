@@ -49,7 +49,7 @@ const field = page.getByPlaceholder('Todas las páginas')
 try {
   await page.goto(url)
   await obj('Casa del Valle').waitFor()
-  assert.equal(await tools.getByRole('button').count(), 9)
+  assert.equal(await tools.getByRole('button').count(), 12)
   for (const width of [390, 640, 900, 1024, 1366, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 930 })
     await page.waitForTimeout(350)
