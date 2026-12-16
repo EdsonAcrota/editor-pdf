@@ -1,4 +1,4 @@
-# Pliego 3.5.1 · Editor de PDF para Windows
+# Pliego 3.5.2 · Editor de PDF para Windows
 
 Este fork de [Pliego](https://github.com/jceronch1/editor-pdf) incorpora un administrador de sellos, marcas de agua con imágenes, encabezados e inversión del orden de las páginas. El PDF y las fotos se procesan en tu equipo.
 
@@ -100,7 +100,7 @@ Abre **Asistente IA → Configurar IA**. Con Ollama abierto, selecciona uno de l
 
 ## Compilar el ejecutable
 
-Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.5.1.exe`.
+Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.5.2.exe`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3

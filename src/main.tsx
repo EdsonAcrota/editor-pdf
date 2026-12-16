@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import { Reader } from './Reader'
 import { Pin, PinOff } from 'lucide-react'
 import {
@@ -991,6 +992,37 @@ function App({
     ob.observe(el)
     return () => ob.disconnect()
   }, [!!doc, mode === 'read', active])
+  useLayoutEffect(() => {
+    const el = surface.current
+    if (!active || !el) return
+    // React delegates wheel events passively. Cancel browser zoom before it scales the UI.
+    function zoomPDF(event: WheelEvent) {
+      if (!event.ctrlKey && !event.metaKey) return
+      event.preventDefault()
+      if (!event.deltaY || !el || event.defaultPrevented === false) return
+      const target = event.target as Element
+      const frame = target.closest<HTMLElement>('.sheetFrame')
+      const sheet =
+        frame && el.contains(frame) ? frame : (el.children[mode === 'read' ? i : 0] as HTMLElement)
+      if (!sheet) return
+      const before = sheet.getBoundingClientRect()
+      const view = el.getBoundingClientRect()
+      const inside = el.contains(target)
+      const x = inside ? event.clientX : view.left + view.width / 2
+      const y = inside ? event.clientY : view.top + view.height / 2
+      const pointX = (x - before.left) / before.width
+      const pointY = (y - before.top) / before.height
+      const step = event.deltaMode === 0 ? Math.min(10, Math.abs(event.deltaY) / 10) : 10
+      const base =
+        typeof zoom === 'number' ? zoom : (before.width * 75) / pages[Number(sheet.dataset.page ?? i)].w
+      flushSync(() => setPercent(base - Math.sign(event.deltaY) * step))
+      const after = sheet.getBoundingClientRect()
+      el.scrollLeft += after.left + pointX * after.width - x
+      el.scrollTop += after.top + pointY * after.height - y
+    }
+    window.addEventListener('wheel', zoomPDF, { passive: false, capture: true })
+    return () => window.removeEventListener('wheel', zoomPDF, true)
+  }, [active, mode, pages, i, zoom, !!doc])
   useEffect(() => {
     if (!active) return
     if (mode !== 'read') surface.current?.scrollTo(0, 0)
@@ -1196,7 +1228,7 @@ function App({
             )}
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 3.5.1</span>
+              <span>Pliego 3.5.2</span>
             </div>
             <i className="separator" />
             <div className="popover filename">
@@ -1695,7 +1727,8 @@ function App({
                   className="surface"
                   ref={surface}
                   onWheel={(e) => {
-                    if (e.ctrlKey || editing || !e.deltaY || Date.now() - lastTurn.current < 350) return
+                    if (e.ctrlKey || e.metaKey || editing || !e.deltaY || Date.now() - lastTurn.current < 350)
+                      return
                     const el = e.currentTarget
                     const step = e.deltaY > 0 ? 1 : -1
                     if (

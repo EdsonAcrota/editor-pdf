@@ -1,8 +1,10 @@
-# Pliego 3.5.1 · Editor de PDF para Windows
+# Pliego 3.5.2 · Editor de PDF para Windows
 
-Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.5.1.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.5.2.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
 
 ## Trabajar en el mismo PDF
+
+Mantén **Ctrl** y gira la rueda sobre la hoja para acercar o alejar solo el PDF. La rueda sin Ctrl desplaza el documento. **Ctrl+0** restaura el ajuste automático del PDF.
 
 La barra de herramientas aparece bajo las opciones de edición. Pulsa **Herramientas** para ocultarla o mostrarla. Selecciona una acción y pulsa **Aplicar al PDF**. Por ejemplo, gira la página 2, añade una marca de agua y numera las páginas. Podrás seguir editando sin descargar ni volver a abrir el documento entre pasos. **Ctrl+Z** deshace una operación y **Ctrl+Y** la recupera. Al terminar pulsa **Exportar PDF** para guardar el resultado en el disco. El archivo original permanece intacto.
 
@@ -242,7 +244,7 @@ node tests/asistente.mjs
 
 La prueba del asistente usa Ollama con `qwen3.5:2b`, un modelo local de búsqueda y una entrada de Ollama Cloud. Las solicitudes externas se bloquean durante esta prueba. Para una verificación independiente de cuatro copias exportadas y del taller de arquitectura, ejecuta `python tests/verificar.py --taller` con pypdf y Poppler disponibles. Los archivos de prueba y las capturas se generan en `tmp/qa-*`.
 
-Para reconstruir el ejecutable, cierra las instancias de Pliego 3.5.1, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
+Para reconstruir el ejecutable, cierra las instancias de Pliego 3.5.2, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
 
 ## Referencias
 
