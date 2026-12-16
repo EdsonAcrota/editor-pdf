@@ -1,36 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { GripHorizontal, Volume2, X, Minus, Plus } from 'lucide-react'
-import { clamp } from './model'
+import { api, clamp } from './model'
 
-type Engine = { translate: (text: string) => Promise<string> }
-type TranslatorAPI = { create: (options: object) => Promise<Engine> }
-let engine: Promise<Engine> | undefined
 const dictionary: Promise<Map<string, string[]>> = fetch('/assets/eng-es.json')
   .then((res) => res.json())
   .then((words) => new Map<string, string[]>(Object.entries(words)))
   .catch(() => new Map())
 const cache = new Map<string, string>()
 
-async function translate(text: string) {
-  const cached = cache.get(text)
-  if (cached) return cached
+async function translate(session: string, text: string, signal: AbortSignal) {
   const key = text.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
   const words = await dictionary
   const exact = words.get(key)
-  if (exact) return exact.slice(0, 3).join(' · ')
-  const api = (window as Window & { Translator?: TranslatorAPI }).Translator
-  if (!api)
-    throw Error('Este navegador solo admite el diccionario. Abre Pliego en Chrome para traducir frases.')
-  if (!engine) {
-    engine = api.create({ sourceLanguage: 'en', targetLanguage: 'es' }).catch((e) => {
-      engine = undefined
-      throw e
-    })
-  }
-  const result = await (await engine).translate(text)
+  if (exact) return { value: exact.slice(0, 3).join(' · '), local: true }
+  const cached = cache.get(text)
+  if (cached) return { value: cached, local: false }
+  const result = (await (await api('translate', { key: session, text }, signal)).json()).text
   if (cache.size >= 128) cache.delete(cache.keys().next().value!)
   cache.set(text, result)
-  return result
+  return { value: result, local: false }
 }
 
 function speak(text: string, lang: string) {
@@ -42,50 +30,66 @@ function speak(text: string, lang: string) {
   speechSynthesis.speak(voice)
 }
 
-export function Translation({ text, anchor, close }: { text: string; anchor: DOMRect; close: () => void }) {
+export function Translation({
+  session,
+  text,
+  anchor,
+  close,
+}: {
+  session: string
+  text: string
+  anchor: DOMRect
+  close: () => void
+}) {
   const ref = useRef<HTMLDivElement>(null)
-  const [result, set] = useState('')
+  const [result, set] = useState<{ value: string; local: boolean }>()
   const [info, notice] = useState('Traduciendo…')
   useEffect(() => {
-    let active = true
-    const timer = setTimeout(() => notice('Preparando inglés → español por primera vez…'), 1200)
-    translate(text)
-      .then(
-        (value) => {
-          if (active) set(value)
-        },
-        (err) => {
-          if (active)
-            notice(
-              err.message.startsWith('Este navegador')
-                ? err.message
-                : 'No se pudo cargar el idioma. Comprueba la conexión y la traducción local del navegador.',
-            )
-        },
-      )
-      .finally(() => clearTimeout(timer))
+    const controller = new AbortController()
+    translate(session, text, controller.signal).then(
+      (value) => {
+        if (!controller.signal.aborted) set(value)
+      },
+      (err) => {
+        if (!controller.signal.aborted) notice(err.message)
+      },
+    )
     return () => {
-      active = false
-      clearTimeout(timer)
+      controller.abort()
       window.speechSynthesis?.cancel()
     }
-  }, [text])
+  }, [session, text])
   useLayoutEffect(() => {
     const el = ref.current!
+    const reader = el.parentElement!.querySelector<HTMLElement>('.reading')!
     function position() {
-      const { width, height } = el.getBoundingClientRect()
-      el.style.left = clamp(anchor.left + (anchor.width - width) / 2, 10, innerWidth - width - 10) + 'px'
-      const below = anchor.bottom + 9
-      el.style.top =
-        clamp(
-          below + height < innerHeight - 12 ? below : anchor.top - height - 9,
-          10,
-          innerHeight - height - 10,
-        ) + 'px'
+      const parent = el.parentElement!.getBoundingClientRect()
+      const pages = Array.from(reader.querySelectorAll('.sheetFrame'), (page) => page.getBoundingClientRect())
+      const right = Math.max(
+        0,
+        ...pages.filter((p) => p.bottom > parent.top && p.top < parent.bottom).map((p) => p.right),
+      )
+      const available = reader.getBoundingClientRect().left + reader.clientWidth - right - 18
+      el.classList.toggle('belowPage', available < 205 || !right)
+      el.style.setProperty('--gloss-left', right - parent.left + 9 + 'px')
+      el.style.setProperty('--gloss-width', Math.min(325, Math.max(205, available)) + 'px')
+      el.style.setProperty(
+        '--gloss-top',
+        clamp(anchor.top - parent.top - 8, 12, parent.height - el.offsetHeight - 12) + 'px',
+      )
     }
     position()
-    window.addEventListener('resize', position)
-    return () => window.removeEventListener('resize', position)
+    const observer = new ResizeObserver(position)
+    observer.observe(el.parentElement!)
+    observer.observe(el)
+    observer.observe(reader)
+    const page = reader.querySelector('.sheetFrame')
+    if (page) observer.observe(page)
+    reader.addEventListener('scroll', position)
+    return () => {
+      observer.disconnect()
+      reader.removeEventListener('scroll', position)
+    }
   }, [anchor, result, info])
   return (
     <div
@@ -106,16 +110,25 @@ export function Translation({ text, anchor, close }: { text: string; anchor: DOM
         </button>
       </div>
       <div role="status">
-        <strong>{result || info}</strong>
+        <strong>{result?.value || info}</strong>
         {result && (
-          <button title="Escuchar en español" onClick={() => speak(result, 'es-ES')}>
+          <button title="Escuchar en español" onClick={() => speak(result.value, 'es-ES')}>
             <Volume2 />
           </button>
         )}
       </div>
-      <a href="/assets/eng-es.txt" target="_blank" rel="noopener" style={{ fontSize: 10, color: '#70809b' }}>
-        FreeDict · WikDict · CC BY-SA
-      </a>
+      {result?.local ? (
+        <a
+          href="/assets/eng-es.txt"
+          target="_blank"
+          rel="noopener"
+          style={{ fontSize: 10, color: '#70809b' }}
+        >
+          FreeDict · WikDict · CC BY-SA
+        </a>
+      ) : (
+        <small style={{ fontSize: 10, color: '#70809b' }}>Google Translate · EN → ES</small>
+      )}
     </div>
   )
 }

@@ -29,7 +29,12 @@ function VisiblePage({
     return () => observer.disconnect()
   }, [])
   return (
-    <div ref={ref} className="paper" style={{ width: p.w, height: p.h, transform: 'scale(' + scale + ')' }}>
+    <div
+      ref={ref}
+      className="paper"
+      translate="no"
+      style={{ width: p.w, height: p.h, transform: 'scale(' + scale + ')' }}
+    >
       {visible && (
         <>
           <Raster p={p} session={session} scale={scale} preview />
@@ -48,22 +53,62 @@ function VisiblePage({
                     fontWeight: b.bold ? 700 : 400,
                     fontStyle: b.italic ? 'italic' : 'normal',
                     lineHeight: b.h / lines.length + 'px',
+                    width: b.w,
+                    height: b.h,
+                    pointerEvents: b.wordLayout && !b.changed ? 'none' : undefined,
                     transform: 'rotate(' + (b.angle || 0) + 'deg)',
                   }}
                 >
-                  {lines.map((line, k) => (
-                    <div
-                      key={k}
-                      style={{
-                        transform:
-                          'scaleX(' +
-                          Math.min(lines.length > 1 ? 1 : 5, b.w / Math.max(1, widthOf(line, b))) +
-                          ')',
-                      }}
-                    >
-                      {line}
-                    </div>
-                  ))}
+                  {lines.map((line, k) => {
+                    const layout = !b.changed && b.wordLayout?.[k]
+                    const words = layout && line.match(/\S+/g)
+                    if (layout && words && layout.length === 1 + 2 * words.length) {
+                      return (
+                        <div
+                          key={k}
+                          style={{
+                            position: 'absolute',
+                            top: layout[0],
+                            height: b.h / lines.length,
+                            width: b.w,
+                          }}
+                        >
+                          {words.map((word, n) => {
+                            const left = layout[1 + n * 2],
+                              width = layout[2 + n * 2]
+                            return (
+                              <span
+                                key={n}
+                                className="pdfWord"
+                                style={{
+                                  left,
+                                  transform:
+                                    'scaleX(' +
+                                    width / Math.max(0.1, widthOf(word, { ...b, letterSpacing: 0 })) +
+                                    ')',
+                                }}
+                              >
+                                {word + ' '}
+                              </span>
+                            )
+                          })}
+                        </div>
+                      )
+                    }
+                    return (
+                      <div
+                        key={k}
+                        style={{
+                          transform:
+                            'scaleX(' +
+                            Math.min(lines.length > 1 ? 1 : 5, b.w / Math.max(1, widthOf(line, b))) +
+                            ')',
+                        }}
+                      >
+                        {line}
+                      </div>
+                    )
+                  })}
                 </div>
               )
             })}
@@ -217,7 +262,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
           Mano
         </button>
         <button
-          title="Traducción automática EN → ES"
+          title="Traducción automática EN → ES · Envía a Google solo las selecciones que no estén en el diccionario"
           aria-pressed={auto}
           onClick={() => {
             enable(!auto)
@@ -240,7 +285,13 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
         </button>
       </div>
       {active && selection && anchor && auto && (
-        <Translation key={selection} text={selection} anchor={anchor} close={() => select('')} />
+        <Translation
+          key={selection}
+          session={doc.key}
+          text={selection}
+          anchor={anchor}
+          close={() => select('')}
+        />
       )}
       {mode === 'measure' && (
         <MeasurePanel close={() => change('select')}>
@@ -361,10 +412,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
       <div
         ref={surface}
         className={'surface reading ' + mode}
-        onScroll={() => {
-          if (selection) select('')
-          center()
-        }}
+        onScroll={center}
         onPointerDown={(e) => {
           if (selection) select('')
           if (mode !== 'hand' || e.button !== 0) return

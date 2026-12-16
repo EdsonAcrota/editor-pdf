@@ -194,6 +194,15 @@
   transform-origin: 0 0;
   width: fit-content;
 }
+.pdfWord {
+  pointer-events:auto;
+  position: absolute;
+  top: 0;
+  transform-origin: 0 0;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  user-select: text;
+}
 .readText ::selection {
   color: transparent;
   background: #327bf36b;

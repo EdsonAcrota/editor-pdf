@@ -1,4 +1,4 @@
-# Pliego 3.4.0 · Editor de PDF para Windows
+# Pliego 3.5.1 · Editor de PDF para Windows
 
 Este fork de [Pliego](https://github.com/jceronch1/editor-pdf) incorpora un administrador de sellos, marcas de agua con imágenes, encabezados e inversión del orden de las páginas. El PDF y las fotos se procesan en tu equipo.
 
@@ -7,8 +7,8 @@ Este fork de [Pliego](https://github.com/jceronch1/editor-pdf) incorpora un admi
 ### Leer, anotar y medir
 
 - Selecciona varios archivos en **Abrir PDF** o arrástralos juntos para abrirlos en pestañas. Desplázate con la rueda o elige **Lectura → Mano**. La chincheta de **Páginas** permite fijar o soltar el panel.
-- Haz doble clic en una palabra inglesa o selecciona una frase. La traducción al español aparece junto al texto. Los altavoces reproducen el original o la traducción. El icono de idiomas de la derecha permite desactivar la traducción automática.
-- El diccionario [FreeDict + WikDict](public/assets/eng-es.txt) funciona en el equipo. Para frases y términos fuera del diccionario se usa el traductor integrado del navegador, que puede necesitar descargar el idioma la primera vez.
+- Haz doble clic en una palabra inglesa o selecciona una frase o un párrafo. La traducción aparece en el margen derecho o, en ventanas estrechas, debajo del visor. Puedes seguir leyendo sin cerrar la tarjeta. Los altavoces reproducen el original o la traducción.
+- El diccionario [FreeDict + WikDict](public/assets/eng-es.txt) funciona en el equipo. Si no hay una entrada local, Pliego envía solo el texto seleccionado a Google Translate. Para leer documentos confidenciales, desactiva la traducción automática con el icono de idiomas antes de seleccionar texto.
 - Abre **Herramientas** arriba a la derecha para acceder a edición, páginas, marcas y opciones del documento. En lectura, la barra vertical mantiene a mano la selección, el desplazamiento, la traducción, la medición y las notas.
 - **Notas** guarda cada comentario en el navegador para el mismo PDF. Exporta el JSON para conservar una copia independiente.
 - **Medir** abre una paleta flotante. Arrástrala por el título para despejar el plano. Marca dos puntos, escribe la distancia real, elige la unidad y pulsa **Fijar escala**. Marca otros dos puntos para medir.
@@ -100,7 +100,7 @@ Abre **Asistente IA → Configurar IA**. Con Ollama abierto, selecciona uno de l
 
 ## Compilar el ejecutable
 
-Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.4.0.exe`.
+Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.5.1.exe`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3

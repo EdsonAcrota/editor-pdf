@@ -18,6 +18,7 @@ export type Block = {
   align: 'left' | 'center' | 'right' | 'justify'
   text: string
   lines?: string[]
+  wordLayout?: number[][]
   data?: string
   embedded?: boolean
   originalFont?: string

@@ -160,13 +160,13 @@ def _text_spacing(span, rotation, direction):
     if spacing:
         chars = [c for c, b in zip(chars, boxes) if not c["synthetic"]
                  or abs(b[end] - b[start]) > spacing + tolerance]
-    return "".join(c["c"] for c in chars).replace("\u00a0", " "), spacing
+    return "".join(c["c"] for c in chars).replace("\u00a0", " "), spacing, chars
 
 
 def _piece(span, local, angle, direction, vertical):
     if not span.get("alpha", 255) or span["size"] < 0.1:
         return None
-    text, spacing = _text_spacing(span, local, direction)
+    text, spacing, chars = _text_spacing(span, local, direction)
     if not text.strip():
         return None
     oblique = angle % 90 != 0
@@ -176,6 +176,15 @@ def _piece(span, local, angle, direction, vertical):
         return None
     origin = fitz.Point(span["origin"]) * local
     size = span["size"]
+    # Medir cada palabra en el eje del renglón antes de agrupar párrafos.
+    # La fuente sustitutiva del editor puede tener avances muy distintos.
+    words = []
+    for match in re.finditer(r"\S+", text):
+        first, last = chars[match.start()], chars[match.end()-1]
+        left = (fitz.Point(first["origin"]) * local).x
+        end = ((fitz.recover_char_quad(direction, span, last) * local).rect if oblique
+               else fitz.Rect(last["bbox"]) * local)
+        words.append((left, max(.1, end.x1 - left)))
     if oblique or vertical:
         # Un rectángulo que abarca una línea diagonal alcanzaría los renglones
         # vecinos. Retirar cada glifo desde un punto interior de su cuadrilátero.
@@ -197,7 +206,7 @@ def _piece(span, local, angle, direction, vertical):
     return {
         "text": text, "x": origin.x, "base": origin.y,
         "width": box.x1 - origin.x, "style": dict(_style(span), letterSpacing=spacing, angle=angle),
-        "stripes": stripes,
+        "stripes": stripes, "words": words,
     }
 
 
@@ -244,6 +253,9 @@ def _block(parts, right):
         "x": round(origin.x, 3), "y": round(origin.y, 3),
         "w": round(max(1, width), 3), "h": round(len(parts) * step, 3),
         "align": align, "lineHeight": round(step / size, 4),
+        "wordLayout": [[round(p["base"]-first["base"], 3),
+                        *[v for left, length in p["words"]
+                          for v in (round(left-x, 3), round(length, 3))]] for p in parts],
         "_rects": [rect for p in parts for rect in p["stripes"]],
     }
 

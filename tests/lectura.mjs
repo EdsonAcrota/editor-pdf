@@ -53,21 +53,22 @@ try {
   assert.equal(await app.locator('.gloss a[href*="google"]').count(), 0)
   await snap('traducir')
   await page.evaluate(() => {
-    Object.defineProperty(window, 'Translator', {
-      configurable: true,
-      value: {
-        create: async ({ sourceLanguage, targetLanguage }) => ({
-          translate: async (text) => [sourceLanguage, targetLanguage, text.trim()].join('-'),
-          destroy() {},
-        }),
-      },
-    })
     window.speechSynthesis.speak = (utterance) => {
       window.testVoice = utterance.lang
     }
   })
-  await line.click({ clickCount: 3, position: { x: 8, y: 12 } })
-  await app.getByText('en-es-House and water', { exact: true }).waitFor()
+  await page.route('**/api/translate', (route) => route.fulfill({ json: { text: 'Casa y agua' } }))
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.getSelection()?.removeAllRanges())
+  await page.waitForTimeout(550) // Separate the drag from the preceding double click.
+  const first = await line.locator('.pdfWord').first().boundingBox()
+  const last = await line.locator('.pdfWord').last().boundingBox()
+  await page.mouse.move(first.x + 2, first.y + first.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(last.x + last.width - 4, last.y + last.height / 2, { steps: 8 })
+  await page.mouse.up()
+  assert.equal(await page.evaluate(() => window.getSelection()?.toString().trim()), 'House and water')
+  await app.getByText('Casa y agua', { exact: true }).waitFor()
   await title('Escuchar en español').click()
   assert.equal(await page.evaluate(() => window.testVoice), 'es-ES')
   await title('Escuchar en inglés').click()

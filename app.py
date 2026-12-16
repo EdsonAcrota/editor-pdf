@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import subprocess
 import sys
 import threading
 import time
@@ -27,6 +28,8 @@ import pdf_tools
 import stamps
 import page_tools
 import hashlib
+from http.client import HTTPSConnection, HTTPException as TransportError
+from urllib.parse import urlencode
 import forms_pdf
 import tables_pdf
 import embedded
@@ -178,6 +181,67 @@ def register_pdf(data, name, password):
     documents[key] = session
     return dict(key=key, name=name, pages=session.pages, fonts=motor.FONT_FAMILIES,
                 protected=protected, bytes=len(data), fingerprint=hashlib.sha256(data).hexdigest())
+
+
+def translation_chunks(text, limit=1100):
+    # Reservar espacio para la codificación de los caracteres en la URL.
+    while len(text.encode("utf-8")) > limit:
+        prefix = text.encode("utf-8")[:limit].decode("utf-8", "ignore")
+        ends = list(re.finditer(r"[.!?]\s+", prefix))
+        split = ends[-1].end() if ends else prefix.rfind(" ")
+        if split < 1:
+            split = len(prefix)
+        yield text[:split].strip()
+        text = text[split:].lstrip()
+    if text:
+        yield text
+
+
+@app.post("/api/translate")
+def translate_selection():
+    payload = request.json
+    lookup(payload["key"])
+    text = payload.get("text")
+    if not isinstance(text, str) or not text.strip() or len(text) > 20000:
+        raise ValueError("Selecciona entre 1 y 20 000 caracteres.")
+    host = "translate.googleapis.com"
+    connection = None
+    parts = []
+    try:
+        try:
+            connection = HTTPSConnection(host, timeout=8)
+        except FileNotFoundError:
+            # Some Windows Python bundles cannot initialize OpenSSL. System curl
+            # uses Schannel instead. Keep selected text out of process arguments.
+            if sys.platform != "win32":
+                raise
+        for chunk in translation_chunks(text.strip()):
+            query = urlencode(dict(client="gtx", sl="en", tl="es", dt="t", q=chunk))
+            path = "/translate_a/single?" + query
+            if connection is None:
+                curl = Path(os.environ["SystemRoot"]) / "System32" / "curl.exe"
+                data = subprocess.run(
+                    [str(curl), "-q", "--silent", "--fail", "--max-time", "8", "--config", "-"],
+                    input=f'url = "https://{host}{path}"\n'.encode("ascii"),
+                    capture_output=True, check=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW,
+                ).stdout
+            else:
+                connection.request("GET", path)
+                response = connection.getresponse()
+                if response.status != 200:
+                    raise ValueError()
+                data = response.read(1024 * 1024)
+            rows = json.loads(data)[0]
+            result = "".join(row[0] for row in rows if row and isinstance(row[0], str)).strip()
+            if not result:
+                raise ValueError()
+            parts.append(result)
+    except (OSError, subprocess.SubprocessError, TransportError, ValueError, TypeError, KeyError, IndexError):
+        abort(502, "No se pudo traducir. Comprueba tu conexión e inténtalo de nuevo.")
+    finally:
+        if connection is not None:
+            connection.close()
+    return jsonify(text=" ".join(parts))
 
 
 @app.post("/api/ping")

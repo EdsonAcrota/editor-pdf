@@ -168,11 +168,25 @@
   font-size: 13px;
 }
 .gloss {
-  width: min(325px, 94vw);
-  max-height: min(260px, 55vh);
+  position: absolute;
+  top: var(--gloss-top, 12px);
+  left: var(--gloss-left);
+  width: var(--gloss-width);
+  max-height: calc(100% - 24px);
+  z-index: 2;
   padding: 8px 11px;
   overflow: auto;
   overscroll-behavior: contain;
+}
+.gloss.belowPage {
+    position: relative;
+    order: 5;
+    left: auto;
+    top: auto;
+    flex: none;
+    margin: 6px 63px 6px 10px;
+    width: auto;
+    max-height: 26%;
 }
 .gloss > div,
 .measureHandle {

@@ -1196,7 +1196,7 @@ function App({
             )}
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 3.4.0</span>
+              <span>Pliego 3.5.1</span>
             </div>
             <i className="separator" />
             <div className="popover filename">
