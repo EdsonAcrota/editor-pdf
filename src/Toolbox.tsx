@@ -88,16 +88,21 @@ export function ToolBar({ pick }: { pick: (action: Tool) => void }) {
   return (
     <div className="documentBar" id="documentToolbar" role="toolbar" aria-label="Herramientas del documento">
       {tools.map(([action, label, , Icon], n) => (
-        <button
-          type="button"
-          key={action}
-          title={label}
-          onClick={() => pick(action)}
-          className={n < 7 ? 'pageAction' : n < 11 ? 'stampAction' : n < 13 ? 'fileAction' : 'readAction'}
-        >
-          <Icon />
-          <span>{label}</span>
-        </button>
+        <div className="toolEntry" key={action}>
+          {n === 0 && <b>Páginas</b>}
+          {n === 7 && <b>Marcas y numeración</b>}
+          {n === 11 && <b>Documento</b>}
+          <button
+            type="button"
+            key={action}
+            title={label}
+            onClick={() => pick(action)}
+            className={n < 7 ? 'pageAction' : n < 11 ? 'stampAction' : n < 13 ? 'fileAction' : 'readAction'}
+          >
+            <Icon />
+            <span>{label}</span>
+          </button>
+        </div>
       ))}
     </div>
   )

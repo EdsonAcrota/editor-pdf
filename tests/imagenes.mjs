@@ -31,6 +31,7 @@ try {
   await page.locator('.paper .raster img').waitFor()
   await page.locator('input[type=file]').first().setInputFiles('assets/estructura.pdf')
   await page.locator('.reading').waitFor()
+  await t('Herramientas PDF').click()
   await t('Editar texto').click()
   const image = currentApp.locator('.paper .embedded').first()
   await image.waitFor()

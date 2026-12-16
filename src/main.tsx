@@ -57,6 +57,7 @@ import { readingOrder } from './structureModel'
 import { Structure } from './Structure'
 import './structure.css'
 import './reader.css'
+import './focus.css'
 import { responsePages, replacedText, type Target } from './assistantText'
 import logo from './mark.svg'
 import { Canvas, Thumb } from './Canvas'
@@ -1129,7 +1130,7 @@ function App({
   )
   return (
     <div
-      className="app"
+      className={mode === 'read' ? 'app readingApp' : 'app'}
       onPointerDown={(e) => {
         if (!(e.target as HTMLElement).closest('.popover')) setMenu('')
       }}
@@ -1184,9 +1185,18 @@ function App({
       {doc && p && (
         <>
           <header>
+            {mode === 'read' && (
+              <button
+                title={left ? 'Ocultar miniaturas' : 'Mostrar páginas'}
+                aria-pressed={left}
+                onClick={() => setLeft(!left)}
+              >
+                <PanelLeftOpen />
+              </button>
+            )}
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 3.3.0</span>
+              <span>Pliego 3.4.0</span>
             </div>
             <i className="separator" />
             <div className="popover filename">
@@ -1311,194 +1321,219 @@ function App({
                 </div>
               )}
             </div>
+            {mode === 'read' && (
+              <button
+                className="popover drawerToggle"
+                title="Herramientas PDF"
+                aria-expanded={menu === 'readerTools'}
+                onClick={() => toggle('readerTools')}
+              >
+                <LayoutGrid />
+                <span>Herramientas</span>
+              </button>
+            )}
           </header>
-          <nav>
-            <div className="history">
-              {(!left || mobile) && (
+          <div
+            className={mode === 'read' ? 'readerDrawer popover' : 'commandRows'}
+            hidden={mode === 'read' && menu !== 'readerTools'}
+          >
+            <nav>
+              <div className="history">
+                {mode !== 'read' && (!left || mobile) && (
+                  <button
+                    title="Mostrar páginas"
+                    onClick={() => {
+                      setLeft(!left)
+                      if (mobile) setStudio(false)
+                      if (mobile) setRight(false)
+                    }}
+                  >
+                    <PanelLeftOpen />
+                  </button>
+                )}
                 <button
-                  title="Mostrar páginas"
+                  title="Deshacer (Ctrl+Z)"
+                  disabled={preview || !undo.current.length}
+                  onClick={() => back()}
+                >
+                  <Undo2 />
+                </button>
+                <button
+                  title="Rehacer (Ctrl+Y)"
+                  disabled={preview || !redo.current.length}
+                  onClick={() => back(true)}
+                >
+                  <Redo2 />
+                </button>
+              </div>
+              {!preview ? (
+                <div
+                  className="tools"
                   onClick={() => {
-                    setLeft(!left)
-                    if (mobile) setStudio(false)
-                    if (mobile) setRight(false)
+                    if (mode === 'read') setMenu('')
                   }}
                 >
-                  <PanelLeftOpen />
-                </button>
+                  <button
+                    title="Lectura continua"
+                    className={mode === 'read' ? 'selectedTool' : ''}
+                    onClick={() => tool('read')}
+                  >
+                    <BookOpen />
+                    <span>Lectura</span>
+                  </button>
+                  <button
+                    title="Editar texto"
+                    className={mode === 'edit' && !find ? 'selectedTool' : ''}
+                    onClick={() => tool('edit')}
+                  >
+                    <TextCursorInput />
+                    <span>Editar texto</span>
+                  </button>
+                  <button
+                    title="Añadir texto (T)"
+                    className={mode === 'text' ? 'selectedTool' : ''}
+                    onClick={() => tool('text')}
+                  >
+                    <Type />
+                    <span>Añadir texto</span>
+                  </button>
+                  <button title="Insertar imagen" onClick={() => picture.current?.click()}>
+                    <ImageIcon />
+                    <span>Imagen</span>
+                  </button>
+                  <button
+                    title="Resaltar"
+                    className={mode === 'mark' ? 'selectedTool' : ''}
+                    onClick={() => tool('mark')}
+                  >
+                    <Highlighter />
+                    <span>Resaltar</span>
+                  </button>
+                  <i className="separator" />
+                  <button title="Reconocimiento de texto en escaneos" onClick={askOcr}>
+                    <ScanText />
+                    <span>OCR</span>
+                  </button>
+                  <button
+                    title="Buscar y reemplazar (Ctrl+F)"
+                    className={find ? 'selectedTool' : ''}
+                    onClick={search}
+                  >
+                    <Search />
+                    <span>Buscar</span>
+                  </button>
+                  <button
+                    title="Estructura, tablas y formularios"
+                    className="structureLaunch"
+                    onClick={() => {
+                      setEditing(false)
+                      setStructure(true)
+                      setToast('')
+                      setMenu('')
+                    }}
+                  >
+                    <PanelsTopLeft />
+                    <span>Estructura</span>
+                  </button>
+                  <button
+                    title="Herramientas PDF"
+                    className="toolsLaunch"
+                    aria-expanded={showTools}
+                    aria-controls="documentToolbar"
+                    onClick={() => {
+                      setMenu('')
+                      setEditing(false)
+                      setShowTools(!showTools)
+                    }}
+                  >
+                    <LayoutGrid />
+                    <span>Herramientas</span>
+                    {showTools ? (
+                      <ChevronUp className="toolsCaret" />
+                    ) : (
+                      <ChevronDown className="toolsCaret" />
+                    )}
+                  </button>
+                </div>
+              ) : (
+                <div className="tools previewMode">
+                  <Eye />
+                  Vista previa del PDF
+                </div>
               )}
-              <button
-                title="Deshacer (Ctrl+Z)"
-                disabled={preview || !undo.current.length}
-                onClick={() => back()}
-              >
-                <Undo2 />
-              </button>
-              <button
-                title="Rehacer (Ctrl+Y)"
-                disabled={preview || !redo.current.length}
-                onClick={() => back(true)}
-              >
-                <Redo2 />
-              </button>
-            </div>
-            {!preview ? (
-              <div className="tools">
-                <button
-                  title="Lectura continua"
-                  className={mode === 'read' ? 'selectedTool' : ''}
-                  onClick={() => tool('read')}
-                >
-                  <BookOpen />
-                  <span>Lectura</span>
+              <div className="zoom">
+                <button title="Alejar" onClick={() => setPercent(Math.round(percent) - 10)}>
+                  <Minus />
                 </button>
-                <button
-                  title="Editar texto"
-                  className={mode === 'edit' && !find ? 'selectedTool' : ''}
-                  onClick={() => tool('edit')}
-                >
-                  <TextCursorInput />
-                  <span>Editar texto</span>
-                </button>
-                <button
-                  title="Añadir texto (T)"
-                  className={mode === 'text' ? 'selectedTool' : ''}
-                  onClick={() => tool('text')}
-                >
-                  <Type />
-                  <span>Añadir texto</span>
-                </button>
-                <button title="Insertar imagen" onClick={() => picture.current?.click()}>
-                  <ImageIcon />
-                  <span>Imagen</span>
-                </button>
-                <button
-                  title="Resaltar"
-                  className={mode === 'mark' ? 'selectedTool' : ''}
-                  onClick={() => tool('mark')}
-                >
-                  <Highlighter />
-                  <span>Resaltar</span>
+                <div className="popover">
+                  <button title="Nivel de zoom" onClick={() => toggle('zoom')}>
+                    {Math.round(percent)}% <ChevronDown />
+                  </button>
+                  {menu === 'zoom' && (
+                    <div className="menu end">
+                      <button
+                        onClick={() => {
+                          setZoom('width')
+                          setMenu('')
+                        }}
+                      >
+                        Ajustar al ancho
+                      </button>
+                      <button
+                        onClick={() => {
+                          setZoom('page')
+                          setMenu('')
+                        }}
+                      >
+                        Página completa
+                      </button>
+                      {[50, 75, 100, 125, 150, 200, 300].map((v) => (
+                        <button key={v} onClick={() => setPercent(v)}>
+                          {v}%
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button title="Acercar" onClick={() => setPercent(Math.round(percent) + 10)}>
+                  <Plus />
                 </button>
                 <i className="separator" />
-                <button title="Reconocimiento de texto en escaneos" onClick={askOcr}>
-                  <ScanText />
-                  <span>OCR</span>
+                <button title="Ajustar página" onClick={() => setZoom(zoom === 'page' ? 'auto' : 'page')}>
+                  <Maximize />
                 </button>
-                <button
-                  title="Buscar y reemplazar (Ctrl+F)"
-                  className={find ? 'selectedTool' : ''}
-                  onClick={search}
-                >
-                  <Search />
-                  <span>Buscar</span>
-                </button>
-                <button
-                  title="Estructura, tablas y formularios"
-                  className="structureLaunch"
-                  onClick={() => {
-                    setEditing(false)
-                    setStructure(true)
-                    setToast('')
-                    setMenu('')
-                  }}
-                >
-                  <PanelsTopLeft />
-                  <span>Estructura</span>
-                </button>
-                <button
-                  title="Herramientas PDF"
-                  className="toolsLaunch"
-                  aria-expanded={showTools}
-                  aria-controls="documentToolbar"
-                  onClick={() => {
-                    setMenu('')
-                    setEditing(false)
-                    setShowTools(!showTools)
-                  }}
-                >
-                  <LayoutGrid />
-                  <span>Herramientas</span>
-                  {showTools ? <ChevronUp className="toolsCaret" /> : <ChevronDown className="toolsCaret" />}
-                </button>
-              </div>
-            ) : (
-              <div className="tools previewMode">
-                <Eye />
-                Vista previa del PDF
-              </div>
-            )}
-            <div className="zoom">
-              <button title="Alejar" onClick={() => setPercent(Math.round(percent) - 10)}>
-                <Minus />
-              </button>
-              <div className="popover">
-                <button title="Nivel de zoom" onClick={() => toggle('zoom')}>
-                  {Math.round(percent)}% <ChevronDown />
-                </button>
-                {menu === 'zoom' && (
-                  <div className="menu end">
-                    <button
-                      onClick={() => {
-                        setZoom('width')
-                        setMenu('')
-                      }}
-                    >
-                      Ajustar al ancho
-                    </button>
-                    <button
-                      onClick={() => {
-                        setZoom('page')
-                        setMenu('')
-                      }}
-                    >
-                      Página completa
-                    </button>
-                    {[50, 75, 100, 125, 150, 200, 300].map((v) => (
-                      <button key={v} onClick={() => setPercent(v)}>
-                        {v}%
-                      </button>
-                    ))}
-                  </div>
+                {!preview && mode !== 'read' && (!right || mobile) && (
+                  <button
+                    title="Mostrar propiedades"
+                    onClick={() => {
+                      setStudio(false)
+                      setRight(!right)
+                      if (mobile) setLeft(false)
+                    }}
+                  >
+                    <PanelRightOpen />
+                  </button>
                 )}
               </div>
-              <button title="Acercar" onClick={() => setPercent(Math.round(percent) + 10)}>
-                <Plus />
-              </button>
-              <i className="separator" />
-              <button title="Ajustar página" onClick={() => setZoom(zoom === 'page' ? 'auto' : 'page')}>
-                <Maximize />
-              </button>
-              {!preview && mode !== 'read' && (!right || mobile) && (
-                <button
-                  title="Mostrar propiedades"
-                  onClick={() => {
-                    setStudio(false)
-                    setRight(!right)
-                    if (mobile) setLeft(false)
-                  }}
-                >
-                  <PanelRightOpen />
-                </button>
-              )}
-            </div>
-          </nav>
-          {showTools && !preview && (
-            <ToolBar
-              pick={(action) => {
-                setMenu('')
-                setEditing(false)
-                setToast('')
-                if (action === 'reverse') {
-                  if (pages.length < 2) return notify('El documento tiene una sola página.')
-                  apply({ pages: [...pages].reverse(), i: pages.length - 1 - i })
-                  if (mode !== 'read') setMode('edit')
-                  notify('Orden invertido · Ctrl+Z para deshacer')
-                  return
-                }
-                setTools(action)
-              }}
-            />
-          )}
+            </nav>
+            {(showTools || mode === 'read') && !preview && (
+              <ToolBar
+                pick={(action) => {
+                  setMenu('')
+                  setEditing(false)
+                  setToast('')
+                  if (action === 'reverse') {
+                    if (pages.length < 2) return notify('El documento tiene una sola página.')
+                    apply({ pages: [...pages].reverse(), i: pages.length - 1 - i })
+                    if (mode !== 'read') setMode('edit')
+                    notify('Orden invertido · Ctrl+Z para deshacer')
+                    return
+                  }
+                  setTools(action)
+                }}
+              />
+            )}
+          </div>
           <main>
             {left && (
               <aside className={'pages' + (!pinned ? ' unpinned' : '')}>
@@ -1748,6 +1783,22 @@ function App({
             )}
           </main>
           <footer>
+            {mode === 'read' && (
+              <div className="readZoom">
+                <button title="Alejar" onClick={() => setPercent(Math.round(percent) - 10)}>
+                  <Minus />
+                </button>
+                <button title="Ajustar al ancho" onClick={() => setZoom(zoom === 'width' ? 'auto' : 'width')}>
+                  {Math.round(percent)}%
+                </button>
+                <button title="Acercar" onClick={() => setPercent(Math.round(percent) + 10)}>
+                  <Plus />
+                </button>
+                <button title="Ajustar página" onClick={() => setZoom(zoom === 'page' ? 'auto' : 'page')}>
+                  <Maximize />
+                </button>
+              </div>
+            )}
             <div className="pager">
               <button title="Página anterior" disabled={!i} onClick={() => go(i - 1)}>
                 <ChevronLeft />

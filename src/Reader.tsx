@@ -1,5 +1,6 @@
 import { useState, useRef, useLayoutEffect, useEffect, type RefObject } from 'react'
-import { MousePointer2, Hand, Ruler, NotebookPen, Languages, Volume2, X, Trash2 } from 'lucide-react'
+import { MousePointer2, Hand, Ruler, NotebookPen, Languages, Plus, Trash2 } from 'lucide-react'
+import { Translation, MeasurePanel } from './ReadingPopup'
 import { Raster } from './Canvas'
 import { type Doc, type Sheet, save, uid, widthOf } from './model'
 import { readingOrder } from './structureModel'
@@ -72,110 +73,6 @@ function VisiblePage({
   )
 }
 
-const langs: Record<string, string> = {
-  en: 'Inglés',
-  pt: 'Portugués',
-  fr: 'Francés',
-  de: 'Alemán',
-  it: 'Italiano',
-  zh: 'Chino',
-  ja: 'Japonés',
-  ko: 'Coreano',
-  ru: 'Ruso',
-  es: 'Español',
-}
-type Translator = { translate: (s: string) => Promise<string>; destroy: () => void }
-function Translation({ text }: { text: string }) {
-  const [from, setFrom] = useState('en')
-  const [translation, set] = useState('')
-  const [info, notice] = useState('')
-  const token = useRef(0)
-  useEffect(
-    () => () => {
-      token.current++
-      window.speechSynthesis?.cancel()
-    },
-    [],
-  )
-  async function translate() {
-    const api = (window as Window & { Translator?: { create: (o: object) => Promise<Translator> } })
-      .Translator
-    const n = ++token.current
-    if (!api) return notice('Traducción local no disponible. Usa el enlace a Google Traductor.')
-    notice('Preparando el idioma…')
-    let translator
-    try {
-      translator = await api.create({ sourceLanguage: from, targetLanguage: 'es' })
-      const result = await translator.translate(text)
-      if (n === token.current) {
-        set(result)
-        notice('')
-      }
-    } catch {
-      if (n === token.current) notice('No se pudo traducir localmente. Usa Google Traductor.')
-    } finally {
-      translator?.destroy()
-    }
-  }
-  function speak(str: string, lang: string) {
-    if (!window.speechSynthesis) return notice('No hay voz disponible en este navegador.')
-    speechSynthesis.cancel()
-    const voice = new SpeechSynthesisUtterance(str)
-    voice.lang = lang
-    voice.rate = 0.86
-    voice.onerror = (e) => {
-      if (!['interrupted', 'canceled'].includes(e.error)) notice('No se encontró una voz compatible.')
-    }
-    speechSynthesis.speak(voice)
-  }
-  return (
-    <div className="translation">
-      <select
-        aria-label="Idioma original"
-        value={from}
-        onChange={(e) => {
-          setFrom(e.target.value)
-          token.current++
-          set('')
-          notice('')
-        }}
-      >
-        {Object.entries(langs).map(([key, name]) => (
-          <option key={key} value={key}>
-            {name}
-          </option>
-        ))}
-      </select>
-      <button onClick={() => speak(text, from)}>
-        <Volume2 />
-        Original
-      </button>
-      {from !== 'es' && (
-        <button className="primary" onClick={translate}>
-          <Languages />
-          Traducir al español
-        </button>
-      )}
-      {translation && (
-        <button onClick={() => speak(translation, 'es')}>
-          <Volume2 />
-          Español
-        </button>
-      )}
-      <a
-        target="_blank"
-        rel="noopener noreferrer"
-        href={
-          'https://translate.google.com/?sl=auto&tl=es&text=' + encodeURIComponent(text) + '&op=translate'
-        }
-      >
-        Enviar selección a Google Traductor ↗
-      </a>
-      {(info || translation) && <div role="status">{info || translation}</div>}
-    </div>
-  )
-}
-
 type Props = {
   doc: Doc
   pages: Sheet[]
@@ -189,6 +86,20 @@ type Props = {
 export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: Props) {
   const [mode, modeSet] = useState<'select' | 'hand' | 'measure'>('select')
   const [selection, select] = useState('')
+  const [anchor, place] = useState<DOMRect>()
+  const [auto, enable] = useState(true)
+  useEffect(() => {
+    if (!active) return
+    function dismiss(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        select('')
+        show(false)
+        modeSet('select')
+      }
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [active])
   const [list, show] = useState(false)
   const [error, warn] = useState('')
   const storage = 'pliego-notes-' + doc.fingerprint
@@ -297,35 +208,42 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
   return (
     <>
       <div className="readerBar">
-        <button aria-pressed={mode === 'select'} onClick={() => change('select')}>
+        <button title="Seleccionar" aria-pressed={mode === 'select'} onClick={() => change('select')}>
           <MousePointer2 />
           Seleccionar
         </button>
-        <button aria-pressed={mode === 'hand'} onClick={() => change('hand')}>
+        <button title="Mano" aria-pressed={mode === 'hand'} onClick={() => change('hand')}>
           <Hand />
           Mano
         </button>
-        <button aria-pressed={mode === 'measure'} onClick={() => change('measure')}>
+        <button
+          title="Traducción automática EN → ES"
+          aria-pressed={auto}
+          onClick={() => {
+            enable(!auto)
+            change('select')
+          }}
+        >
+          <Languages />
+          Traducir
+        </button>
+        <button title="Medir" aria-pressed={mode === 'measure'} onClick={() => change('measure')}>
           <Ruler />
           Medir
         </button>
-        <button aria-pressed={list} onClick={() => show(!list)}>
+        <button title="Notas" aria-pressed={list} onClick={() => show(!list)}>
           <NotebookPen />
           Notas · {notes.length}
         </button>
-        <button onClick={() => note()}>+ Anotar</button>
-        {mode === 'select' && !selection && <small>Selecciona texto para traducirlo o escucharlo</small>}
+        <button title="Anotar" onClick={() => note()}>
+          <Plus />+ Anotar
+        </button>
       </div>
-      {selection && (
-        <div className="readResult">
-          <Translation key={selection} text={selection} />
-          <button title="Cerrar traducción" onClick={() => select('')}>
-            <X />
-          </button>
-        </div>
+      {active && selection && anchor && auto && (
+        <Translation key={selection} text={selection} anchor={anchor} close={() => select('')} />
       )}
       {mode === 'measure' && (
-        <div className="readerBar measure">
+        <MeasurePanel close={() => change('select')}>
           {!factor ? (
             <>
               <b>Calibrar</b>
@@ -382,7 +300,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
           )}
           <small>Pág. {target + 1}</small>
           <button onClick={() => setPoints([])}>Limpiar</button>
-        </div>
+        </MeasurePanel>
       )}
       {error && (
         <div role="alert" className="error2">
@@ -443,8 +361,12 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
       <div
         ref={surface}
         className={'surface reading ' + mode}
-        onScroll={center}
+        onScroll={() => {
+          if (selection) select('')
+          center()
+        }}
         onPointerDown={(e) => {
+          if (selection) select('')
           if (mode !== 'hand' || e.button !== 0) return
           const el = e.currentTarget
           el.setPointerCapture(e.pointerId)
@@ -454,12 +376,18 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
           if (mode === 'hand' && e.currentTarget.hasPointerCapture(e.pointerId))
             e.currentTarget.scrollTo(drag.current[0] - e.clientX, drag.current[1] - e.clientY)
         }}
-        onMouseUp={() => {
+        onMouseUp={(event) => {
           if (mode === 'select') {
             const range = window.getSelection()
             const page = range?.anchorNode?.parentElement?.closest<HTMLElement>('[data-page]')
             selectionPage.current = page ? Number(page.dataset.page) : i
-            select(range?.toString().trim() || '')
+            if (range?.rangeCount && !range.isCollapsed && page) {
+              const rects = Array.from(range.getRangeAt(0).getClientRects())
+              const rect =
+                rects.find((r) => r.top <= event.clientY && r.bottom >= event.clientY) || rects.at(-1)
+              place(rect)
+              select(range.toString().trim().replace(/\s+/g, ' '))
+            } else select('')
           }
         }}
       >

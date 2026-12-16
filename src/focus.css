@@ -1,0 +1,297 @@
+.commandRows,
+.toolEntry {
+  display: contents;
+}
+.commandRows .toolEntry b {
+  display: none;
+}
+.readingApp {
+  position: relative;
+}
+.readingApp header {
+  height: 48px;
+  padding: 0 14px;
+  gap: 8px;
+}
+.readingApp header button {
+  height: 32px;
+}
+.readingApp .brand {
+  font-size: 17px;
+}
+.readingApp .brand img {
+  width: 25px;
+}
+.readingApp footer {
+  height: 30px;
+}
+.readingApp .hint {
+  display: none;
+}
+.readZoom {
+  display: flex;
+  align-items: center;
+}
+.readZoom button {
+  height: 27px;
+  font-size: 12px;
+}
+.drawerToggle {
+  color: var(--blue);
+  background: #eef4ff;
+}
+.readingApp .readerDrawer {
+  position: absolute;
+  right: 6px;
+  top: 50px;
+  max-height: calc(100% - 60px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  width: min(320px, 96vw);
+  z-index: 15;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 10px 35px #12295429;
+  scrollbar-width: thin;
+}
+.readerDrawer nav {
+  display: block;
+  height: auto;
+  padding: 0;
+  border: none;
+}
+.readerDrawer .tools,
+.readerDrawer .documentBar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  background: white;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.readerDrawer .tools::before,
+.readerDrawer .toolEntry b {
+  grid-column: 1/-1;
+  font-weight: 650;
+  font-size: 12px;
+  color: #61728f;
+  padding: 12px 6px 5px;
+}
+.readerDrawer .tools::before {
+  content: 'Edición';
+}
+.readerDrawer .tools button,
+.readerDrawer .documentBar button {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  font-size: 12px;
+  gap: 7px;
+  height: 36px;
+  padding: 4px 6px;
+  text-align: left;
+  width: 100%;
+  margin: 0;
+  box-shadow: none;
+  white-space: normal;
+}
+.readerDrawer .tools button span,
+.readerDrawer .documentBar button span {
+  display: block;
+  min-height: 0;
+}
+.readerDrawer .tools button:first-child,
+.readerDrawer .tools .toolsLaunch,
+.readerDrawer .tools .separator,
+.readerDrawer nav .zoom {
+  display: none;
+}
+.readerDrawer .history {
+  width: auto;
+  justify-content: flex-end;
+  border-bottom: 1px solid var(--line);
+}
+.readerDrawer .history:before {
+  content: 'Herramientas';
+  margin-right: auto;
+  font-weight: 650;
+  padding-left: 6px;
+}
+.readerBar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 53px;
+  flex-direction: column;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  padding: 10px 4px;
+  z-index: 3;
+  scrollbar-width: none;
+  gap: 6px;
+}
+.readerBar button {
+  font-size: 0;
+  gap: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+}
+.readerBar button svg {
+  width: 19px;
+  height: 19px;
+}
+.readerBar button:nth-child(4) {
+  margin-top: 8px;
+}
+.reading {
+  margin-right: 53px;
+}
+.noteList {
+  margin-right: 53px;
+}
+.gloss,
+.measurePanel {
+  position: fixed;
+  z-index: 20;
+  box-shadow:
+    0 8px 28px #14274a30,
+    0 1px 4px #14274a10;
+  background: white;
+  border: 1px solid #d7dfee;
+  border-radius: 13px;
+  color: #15284a;
+  font-size: 13px;
+}
+.gloss {
+  width: min(325px, 94vw);
+  max-height: min(260px, 55vh);
+  padding: 8px 11px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.gloss > div,
+.measureHandle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gloss small {
+  font-weight: 650;
+  color: var(--blue);
+  white-space: nowrap;
+  font-size: 10px;
+  border-radius: 4px;
+  padding: 3px 5px;
+  background: #edf3ff;
+}
+.gloss span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #637694;
+}
+.gloss strong {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 560;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.gloss button,
+.measureHandle button {
+  width: 27px;
+  min-width: 27px;
+  height: 27px;
+  padding: 3px;
+  color: #3b5c8b;
+}
+.gloss svg,
+.measureHandle svg {
+  width: 16px;
+  height: 16px;
+}
+.measurePanel {
+  top: 115px;
+  right: 76px;
+  width: min(255px, 92vw);
+  overflow: auto;
+  max-height: 80vh;
+}
+.measureHandle {
+  cursor: move;
+  touch-action: none;
+  padding: 7px 11px;
+  font-weight: 650;
+  background: #f4f7fc;
+  border-bottom: 1px solid var(--line);
+}
+.measureHandle button:first-of-type {
+  margin-left: auto;
+}
+.measureBody:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  padding: 13px;
+  line-height: 1.55;
+}
+.measureBody strong,
+.measureBody b {
+  display: block;
+  width: 100%;
+  font-size: 15px;
+  color: var(--blue);
+}
+.measureBody input,
+.measureBody select {
+  padding: 7px;
+  border: 1px solid #ced9e9;
+  border-radius: 7px;
+}
+.measureBody input {
+  flex: 1;
+  width: 125px;
+}
+.measureBody small {
+  margin-right: auto;
+  color: #62738b;
+}
+.measureBody button {
+  height: 30px;
+  font-size: 12px;
+}
+.measureBody button.primary {
+  width: 100%;
+}
+@media (max-width: 800px) {
+  .readingApp header button > span:not(.filename span),
+  .readingApp .brand span,
+  .readingApp footer .local {
+    display: none;
+  }
+  .readingApp header .filename button span {
+    display: block;
+  }
+  .readingApp header {
+    padding: 0 6px;
+    gap: 3px;
+  }
+  .readingApp .brand,
+  .readingApp header > .separator {
+    display: none;
+  }
+  .readingApp footer {
+    padding: 0 4px;
+  }
+  .readZoom button {
+    min-width: 24px;
+    padding: 0 4px;
+  }
+}

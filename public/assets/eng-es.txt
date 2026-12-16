@@ -1,0 +1,8 @@
+English-español FreeDict+WikDict dictionary, 2026.12.07
+Copyright (C) 2002-2026 Wiktionary contributors
+Copyright (C) 2014-2026 Karl Bartel (WikDict)
+https://download.freedict.org/dictionaries/eng-spa/2026.12.07/freedict-eng-spa-2026.12.07.src.tar.xz
+Source histories: https://en.wiktionary.org/wiki/WORD?action=history
+Adapted for Pliego by extracting lower-case headwords with up to five distinct Spanish translations per entry into eng-es.json.
+The dictionary and this adaptation are licensed under CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/

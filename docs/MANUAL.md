@@ -1,6 +1,6 @@
-# Pliego 3.3.0 · Editor de PDF para Windows
+# Pliego 3.4.0 · Editor de PDF para Windows
 
-Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.3.0.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.4.0.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
 
 ## Trabajar en el mismo PDF
 
@@ -104,7 +104,13 @@ Pliego mantiene las claves introducidas en memoria mientras está abierto ese do
 
 Al abrir archivos PDF, cada pestaña conserva su historial y su posición. Pulsa **Lectura** para volver a la vista continua desde la edición. Selecciona **Mano** para desplazar la hoja arrastrándola. Con la barra **Páginas** desfijada, elegir una miniatura cierra el panel.
 
-En **Seleccionar**, arrastra sobre un párrafo o haz doble clic en una palabra. Si el escaneo carece de texto, ejecuta primero el OCR. Elige el idioma de origen y pulsa **Original** para escuchar la pronunciación o **Traducir al español** para traducir. La [traducción integrada del navegador](https://developer.chrome.com/docs/ai/translator-api) puede requerir descargar el idioma. Las voces disponibles dependen del dispositivo. Como alternativa, el enlace a Google Traductor abre otra pestaña y comparte el fragmento seleccionado con ese servicio.
+En lectura, abre **Herramientas** arriba a la derecha para mostrar los grupos de edición, páginas, marcas y documento. El panel se superpone al PDF. Haz clic fuera para cerrarlo. Los controles de zoom están abajo a la izquierda.
+
+En **Seleccionar**, arrastra sobre un párrafo o haz doble clic en una palabra inglesa. La traducción al español aparece junto a la selección. Los altavoces reproducen el original y la traducción según las voces del dispositivo. Desplázate o pulsa Esc para cerrar la tarjeta. Para desactivar la traducción, pulsa el icono de idiomas en la barra derecha.
+
+Pliego incluye un [diccionario inglés-español de FreeDict y WikDict](../public/assets/eng-es.txt). Para frases y palabras ausentes utiliza la [traducción integrada del navegador](https://developer.chrome.com/docs/ai/translator-api), que puede requerir descargar el idioma. Si el escaneo carece de texto, ejecuta primero el OCR.
+
+La regla de la barra derecha abre una paleta flotante. Arrástrala por el título o minimízala para trabajar sin perder la calibración.
 
 Pulsa **+ Anotar** para comentar la página o una selección. **Notas** permite saltar a la página, editar, eliminar, exportar e importar. El guardado local se asocia al contenido exacto del PDF, al perfil del navegador y al puerto. Renombrar el archivo conserva esa asociación. Una copia modificada se considera otro documento. Las notas y los fragmentos se almacenan sin cifrar en el navegador y no se incrustan en el PDF. Exporta el JSON antes de borrar los datos del sitio.
 
@@ -236,7 +242,7 @@ node tests/asistente.mjs
 
 La prueba del asistente usa Ollama con `qwen3.5:2b`, un modelo local de búsqueda y una entrada de Ollama Cloud. Las solicitudes externas se bloquean durante esta prueba. Para una verificación independiente de cuatro copias exportadas y del taller de arquitectura, ejecuta `python tests/verificar.py --taller` con pypdf y Poppler disponibles. Los archivos de prueba y las capturas se generan en `tmp/qa-*`.
 
-Para reconstruir el ejecutable, cierra las instancias de Pliego 3.3.0, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
+Para reconstruir el ejecutable, cierra las instancias de Pliego 3.4.0, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
 
 ## Referencias
 
