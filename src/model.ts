@@ -62,6 +62,7 @@ export type Sheet = {
   order?: string[]
 }
 export type Doc = {
+  fingerprint: string
   name: string
   key: string
   pages: Sheet[]
@@ -72,7 +73,7 @@ export type Doc = {
   sourcePages?: Sheet[]
 }
 export type Snapshot = { pages: Sheet[]; i: number; selected?: string }
-export type Mode = 'edit' | 'text' | 'mark' | 'preview'
+export type Mode = 'edit' | 'text' | 'mark' | 'preview' | 'read'
 export const uid = () => crypto.randomUUID()
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 export const round = (n: number) => Math.round(n * 100) / 100

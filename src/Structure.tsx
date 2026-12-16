@@ -355,6 +355,45 @@ export function Structure({ pages, index, doc, close, onApply, scan }: Props) {
       setBusy(false)
     }
   }
+  async function detect() {
+    setBusy(true)
+    setError('')
+    try {
+      const boxes: (Area & { kind: 'text' | 'checkbox' })[] = await (
+        await api('detect-fields', { key: doc.key, page: spec(formPage) })
+      ).json()
+      const used = new Set([...pages.flatMap(fieldsOf), ...fields].map((f) => f.name.toLowerCase()))
+      const found: Field[] = []
+      for (const r of boxes) {
+        if (fields.some((f) => r.x < f.x + f.w && r.x + r.w > f.x && r.y < f.y + f.h && r.y + r.h > f.y))
+          continue
+        const check = r.kind === 'checkbox'
+        let k = 1
+        const prefix = check ? 'Casilla ' : 'Texto '
+        while (used.has((prefix + k).toLowerCase())) k++
+        const name = prefix + k
+        used.add(name.toLowerCase())
+        found.push({
+          ...r,
+          id: uid(),
+          name,
+          label: name,
+          value: check ? 'Off' : '',
+          readOnly: false,
+          required: false,
+          multiline: false,
+          maxLength: 0,
+          options: check ? ['Off', 'Yes'] : [],
+        })
+      }
+      if (!found.length) setError('No se encontraron campos nuevos. Puedes dibujarlos manualmente.')
+      else setAdded([...added, ...found])
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
   function create(r: Area) {
     if (draw === 'manual') {
       const g = manualGrid(r, nr, nc, uid())
@@ -434,6 +473,11 @@ export function Structure({ pages, index, doc, close, onApply, scan }: Props) {
             ? 'Haz clic en el campo de la hoja para localizarlo aquí. Los controles se conservan en el PDF.'
             : 'Crea campos interactivos en una página plana. Selecciona un tipo y dibuja el área sobre el PDF.'}
         </p>
+        <button className="outline" disabled={busy} onClick={detect}>
+          <ScanText />
+          Detectar campos de esta página
+        </button>
+        <p>Revisa las líneas y casillas sugeridas antes de aplicar.</p>
         <div className="structRow">
           <button
             className="outline"

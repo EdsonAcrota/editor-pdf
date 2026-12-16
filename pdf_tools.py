@@ -8,6 +8,7 @@ from unicodedata import normalize
 
 import pymupdf as fitz
 import stamps
+import page_tools
 
 
 def _selection(value, count):
@@ -211,6 +212,8 @@ def process(data: bytes, action: str, options: dict, extra: bytes | None = None,
                 doc.rewrite_images(dpi_threshold=240, dpi_target=180, quality=85, bitonal=False)
             compact = _save(doc, password, encrypted, compress=True)
             return compact if len(compact) < len(data) else data
+        elif action in ("split", "resize", "crop"):
+            page_tools.sheets(doc, _selection(options.get("range", ""), len(doc)), action, options)
         elif action in ("extract", "rotate", "number", "watermark", "stamp", "header"):
             indices = _selection(options.get("range", ""), len(doc))
             if action == "extract":

@@ -1,6 +1,6 @@
-# Pliego 3.2.1 · Editor de PDF para Windows
+# Pliego 3.3.0 · Editor de PDF para Windows
 
-Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.2.1.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.3.0.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
 
 ## Trabajar en el mismo PDF
 
@@ -100,6 +100,16 @@ Elige el proveedor, comprueba el identificador del modelo disponible en tu cuent
 
 Pliego mantiene las claves introducidas en memoria mientras está abierto ese documento. Usa **Borrar clave de sesión** para retirarlas antes. Ni las claves ni el historial se incluyen en los proyectos. Antes de cada consulta remota se muestran el destino y el texto. Al confirmar se envían las instrucciones y el texto seleccionado para la tarea. El archivo PDF y las imágenes se quedan en el equipo. El uso puede generar costes. **Dejar de esperar** interrumpe la espera en la interfaz, sin garantía de cancelación en el proveedor.
 
+## Lectura, notas y planos
+
+Al abrir archivos PDF, cada pestaña conserva su historial y su posición. Pulsa **Lectura** para volver a la vista continua desde la edición. Selecciona **Mano** para desplazar la hoja arrastrándola. Con la barra **Páginas** desfijada, elegir una miniatura cierra el panel.
+
+En **Seleccionar**, arrastra sobre un párrafo o haz doble clic en una palabra. Si el escaneo carece de texto, ejecuta primero el OCR. Elige el idioma de origen y pulsa **Original** para escuchar la pronunciación o **Traducir al español** para traducir. La [traducción integrada del navegador](https://developer.chrome.com/docs/ai/translator-api) puede requerir descargar el idioma. Las voces disponibles dependen del dispositivo. Como alternativa, el enlace a Google Traductor abre otra pestaña y comparte el fragmento seleccionado con ese servicio.
+
+Pulsa **+ Anotar** para comentar la página o una selección. **Notas** permite saltar a la página, editar, eliminar, exportar e importar. El guardado local se asocia al contenido exacto del PDF, al perfil del navegador y al puerto. Renombrar el archivo conserva esa asociación. Una copia modificada se considera otro documento. Las notas y los fragmentos se almacenan sin cifrar en el navegador y no se incrustan en el PDF. Exporta el JSON antes de borrar los datos del sitio.
+
+Para medir en un plano elige **Medir**, señala los extremos de un segmento de longitud conocida e introduce su medida real. Ajusta la unidad y pulsa **Fijar escala**. Marca los dos extremos de cada distancia que quieras consultar. La escala corresponde a esa página durante la sesión de lectura. Recalibra al cambiar de escala dentro de una misma hoja. Los escaneos deformados pueden producir medidas aproximadas.
+
 ## Herramientas de documento
 
 Las operaciones se aplican a la edición actual. Para trabajar con un intervalo indica las páginas con comas o guiones, por ejemplo `1-3, 5`. Si prefieres obtener el resultado sin modificar lo que ves en el editor, usa **Descargar copia**.
@@ -112,6 +122,9 @@ Las operaciones se aplican a la edición actual. Para trabajar con un intervalo 
 | Extraer páginas | Genera un PDF con las páginas elegidas, en el orden indicado. |
 | Girar páginas | Cambia la orientación de las hojas en pasos de 90°. |
 | Invertir orden | Coloca la última hoja primero y la primera al final. Mantiene a la vista la hoja actual. Se aplica directamente y se deshace con Ctrl+Z. |
+| Recortar | Arrastra un rectángulo en la vista previa. El área se aplica proporcionalmente a las páginas elegidas. El contenido exterior queda oculto y puede recuperarse. |
+| Dividir hojas | Divide al centro de izquierda a derecha o de arriba abajo. Elige A4 para ampliar cada A5. Si hay controles, anotaciones o enlaces, se requiere aceptar una copia estática de todo el documento. |
+| Tamaño de página | Ajusta las hojas a A3, A4 o A5. Centra el contenido respetando las proporciones y la orientación. |
 | Numerar páginas | Añade números al pie con posición y número inicial configurables. |
 | Encabezado | Coloca una línea de texto arriba, alineada a la izquierda, al centro o a la derecha. Admite `{página}` y `{total}`. |
 | Sellos | Limpia fotos, guarda PNG transparentes y los coloca en las páginas indicadas. |
@@ -122,6 +135,8 @@ Las operaciones se aplican a la edición actual. Para trabajar con un intervalo 
 | Extraer texto | Muestra el texto y permite copiarlo o descargarlo en TXT. |
 
 ### Administrador de sellos
+
+Las flechas desplazan el sello 1 mm por pulsación. Para afinar la ubicación, escribe valores en X e Y con incrementos de 0,1 mm. Los valores negativos mueven el sello a la izquierda o hacia arriba. Pulsa **0** para volver a la posición de referencia.
 
 En **Sellos**, pulsa **Añadir foto del sello**. Usa una foto JPG, PNG o WebP de hasta 20 MB y 36 megapíxeles. Fotografía solo el sello sobre papel blanco, de frente y con luz uniforme. Las sombras fuertes y otros trazos pueden quedar en el resultado.
 
@@ -210,6 +225,7 @@ npm.cmd test
 node tests/explorar.mjs
 node tests/herramientas.mjs
 node tests/sellos.mjs
+node tests/lectura.mjs
 node tests/directo.mjs
 node tests/imagenes.mjs
 node tests/lotes.mjs
@@ -220,7 +236,7 @@ node tests/asistente.mjs
 
 La prueba del asistente usa Ollama con `qwen3.5:2b`, un modelo local de búsqueda y una entrada de Ollama Cloud. Las solicitudes externas se bloquean durante esta prueba. Para una verificación independiente de cuatro copias exportadas y del taller de arquitectura, ejecuta `python tests/verificar.py --taller` con pypdf y Poppler disponibles. Los archivos de prueba y las capturas se generan en `tmp/qa-*`.
 
-Para reconstruir el ejecutable, cierra las instancias de Pliego 3.2.1, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
+Para reconstruir el ejecutable, cierra las instancias de Pliego 3.3.0, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
 
 ## Referencias
 

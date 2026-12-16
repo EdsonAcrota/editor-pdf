@@ -38,6 +38,8 @@ type Props = {
   setAnchor: (value: number) => void
   opacity: number
   setOpacity: (value: number) => void
+  offset: number[]
+  setOffset: (value: number[]) => void
 }
 
 const positions = [
@@ -66,6 +68,8 @@ export function StampManager({
   setAnchor,
   opacity,
   setOpacity,
+  offset,
+  setOffset,
 }: Props) {
   const [entries, setEntries] = useState<StampEntry[]>([])
   const [url, setUrl] = useState('')
@@ -224,6 +228,47 @@ export function StampManager({
                   onChange={(e) => setOpacity(+e.target.value / 100)}
                 />
               </label>
+              <div className="row">
+                {['X (mm)', 'Y (mm)'].map((title, k) => (
+                  <label key={title}>
+                    {title}
+                    <input
+                      className="field"
+                      type="number"
+                      step="0.1"
+                      value={Number.isNaN(offset[k]) ? '' : offset[k]}
+                      onChange={(e) => {
+                        const next = [...offset]
+                        next[k] = e.target.valueAsNumber
+                        setOffset(next)
+                      }}
+                      onBlur={() => {
+                        if (Number.isNaN(offset[k])) setOffset(offset.map((n) => n || 0))
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="segments">
+                {['←', '↑', '↓', '→'].map((label, j) => (
+                  <button
+                    key={label}
+                    title={label + ' 1 mm'}
+                    onClick={() =>
+                      setOffset([
+                        +(offset[0] + [-1, 0, 0, 1][j]).toFixed(2),
+                        +(offset[1] + [0, -1, 1, 0][j]).toFixed(2),
+                      ])
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button title="Centrar desplazamiento" onClick={() => setOffset([0, 0])}>
+                  0
+                </button>
+              </div>
+              <small>Flechas de 1 mm. X positiva a la derecha, Y positiva hacia abajo.</small>
             </div>
             <div className="stampPreview">
               <div
@@ -236,6 +281,12 @@ export function StampManager({
                   alt="Posición del sello"
                   style={{
                     position: 'absolute',
+                    transform:
+                      'translate(' +
+                      (((offset[0] * 72) / 25.4 / page.w) * 10000) / width +
+                      '%,' +
+                      (((offset[1] * 72) / 25.4 / page.h) * 100) / 0.9 +
+                      '%)',
                     top: '5%',
                     height: '90%',
                     width: width + '%',

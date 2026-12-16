@@ -14,11 +14,12 @@ py(
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const page = await browser.newPage({ viewport: { width: 1440, height: 930 } })
 page.setDefaultTimeout(15000)
-const t = (s) => page.getByTitle(s, { exact: true })
+const currentApp = page.locator('.tabBody:not([hidden])')
+const t = (s) => currentApp.getByTitle(s, { exact: true })
 const b = (s) => page.getByRole('button', { name: s, exact: true })
 const tools = page.getByRole('toolbar')
 const dialog = page.getByRole('dialog')
-const obj = (s) => page.locator('.paper .object[aria-label="' + s + '"]')
+const obj = (s) => currentApp.locator('.paper .object[aria-label="' + s + '"]')
 const n = () => page.locator('.pageItem').count()
 const apply = async () => {
   const [res] = await Promise.all([
@@ -49,7 +50,7 @@ const field = page.getByPlaceholder('Todas las páginas')
 try {
   await page.goto(url)
   await obj('Casa del Valle').waitFor()
-  assert.equal(await tools.getByRole('button').count(), 12)
+  assert.equal(await tools.getByRole('button').count(), 15)
   for (const width of [390, 640, 900, 1024, 1366, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 930 })
     await page.waitForTimeout(350)
@@ -112,7 +113,7 @@ try {
   )
   await t('Archivo y proyecto').click()
   await b('Nuevo PDF en blanco').click()
-  await page.getByText('Sin título.pdf', { exact: true }).waitFor()
+  await currentApp.getByText('Sin título.pdf', { exact: true }).waitFor()
   await t('Reconocimiento de texto en escaneos').click()
   await page.getByText(/Añade una imagen o abre/).waitFor()
   await page

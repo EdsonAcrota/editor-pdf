@@ -62,6 +62,9 @@ def place(doc, indices, data, options):
     opacity = options.get("opacity", 1)
     width = options.get("width", 25)
     anchor = options.get("anchor", 8)
+    dx, dy = options.get("dx", 0), options.get("dy", 0)
+    if any(type(n) not in (int, float) or not -10000 <= n <= 10000 for n in (dx, dy)):
+        raise ValueError("Indica el desplazamiento en milímetros.")
     if (type(opacity) not in (float, int) or not .05 <= opacity <= 1 or
             type(width) not in (float, int) or not 5 <= width <= 90 or
             type(anchor) is not int or not 0 <= anchor <= 8):
@@ -77,6 +80,10 @@ def place(doc, indices, data, options):
         sw, sh = image.width * scale, image.height * scale
         x = (w * .05, (w - sw) / 2, w * .95 - sw)[anchor % 3]
         y = (h * .05, (h - sh) / 2, h * .95 - sh)[anchor // 3]
+        x += dx * 72 / 25.4
+        y += dy * 72 / 25.4
+        if x < 0 or y < 0 or x + sw > w or y + sh > h:
+            raise ValueError(f"El sello sale de la página {i+1}. Reduce el desplazamiento o el tamaño.")
         rect = fitz.Rect(x, y, x + sw, y + sh) * page.derotation_matrix
         # En MuPDF 1.26 insert_image omite el desplazamiento del CropBox
         # si la página conserva una rotación durante la inserción.

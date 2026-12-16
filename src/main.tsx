@@ -1,5 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Reader } from './Reader'
+import { Pin, PinOff } from 'lucide-react'
 import {
   ChevronDown,
   ChevronLeft,
@@ -54,6 +56,7 @@ import { Toolbox, ToolBar, type Action } from './Toolbox'
 import { readingOrder } from './structureModel'
 import { Structure } from './Structure'
 import './structure.css'
+import './reader.css'
 import { responsePages, replacedText, type Target } from './assistantText'
 import logo from './mark.svg'
 import { Canvas, Thumb } from './Canvas'
@@ -112,7 +115,81 @@ const message = (err: unknown) =>
     ? 'No se pudo conectar con Pliego. Abre de nuevo el programa.'
     : (err as Error).message
 const basename = (name: string) => name.replace(/\.pdf$/i, '')
-function App() {
+type Tab = { id: string; src: Source; name: string; dirty: boolean }
+function Workspace() {
+  const [tabs, setTabs] = useState<Tab[]>([])
+  const [current, setCurrent] = useState('start')
+  function open(sources: Source[]) {
+    const next = sources.map((src) => ({
+      id: uid(),
+      src,
+      name: typeof src === 'string' ? 'Pliego' : src.name,
+      dirty: false,
+    }))
+    setTabs((prev) => [...prev.filter((t) => t.id !== 'start' || t.dirty), ...next])
+    setCurrent(next[0].id)
+  }
+  const initial: Tab = {
+    id: 'start',
+    src: new URLSearchParams(location.search).get('ejemplo') === 'estructura' ? 'structure' : 'demo',
+    name: 'Pliego',
+    dirty: false,
+  }
+  const all = tabs.length ? tabs : [initial]
+  function close(tab: Tab) {
+    if (tab.dirty && !confirm('¿Cerrar ' + tab.name + ' sin guardar los cambios?')) return
+    const next = tabs.filter((t) => t.id !== tab.id)
+    if (tab.id === current) setCurrent(next.at(-1)?.id || 'start')
+    setTabs(next)
+  }
+  return (
+    <div className="workspace">
+      {!!tabs.length && (
+        <div className="docTabs">
+          {tabs.map((t) => (
+            <div key={t.id}>
+              <button aria-pressed={current === t.id} title={t.name} onClick={() => setCurrent(t.id)}>
+                {t.dirty ? '● ' : ''}
+                {t.name}
+              </button>
+              <button title={'Cerrar ' + t.name} onClick={() => close(t)}>
+                <X />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {all.map((tab) => (
+        <div className="tabBody" key={tab.id} hidden={current !== tab.id}>
+          <App
+            initial={tab.src}
+            active={current === tab.id}
+            open={open}
+            report={(name, dirty) => {
+              setTabs((prev) =>
+                !prev.length && tab.id === 'start' && dirty
+                  ? [{ ...tab, name, dirty }]
+                  : prev.map((t) => (t.id === tab.id ? { ...t, name, dirty } : t)),
+              )
+            }}
+          />
+        </div>
+      ))}
+    </div>
+  )
+}
+function App({
+  initial,
+  active,
+  open,
+  report,
+}: {
+  initial: Source
+  active: boolean
+  open: (sources: Source[]) => void
+  report: (name: string, dirty: boolean) => void
+}) {
+  const [pinned, pin] = useState(localStorage.getItem('pliego-pin') !== 'off')
   const [format, setFormat] = useState<ExportKind>('png')
   const [wordView, setWordView] = useState('editable')
   const [exportScope, setExportScope] = useState('all')
@@ -132,7 +209,7 @@ function App() {
   const p = pages[i],
     b = p?.blocks.find((o) => o.id === selected)
   const [editing, setEditing] = useState(false),
-    [mode, setMode] = useState<Mode>('edit')
+    [mode, setMode] = useState<Mode>('read')
   const [range, setRange] = useState({ id: '', start: 0, end: 0 })
   const fragment = !!(
     editing &&
@@ -173,6 +250,7 @@ function App() {
   const file = useRef<HTMLInputElement>(null),
     picture = useRef<HTMLInputElement>(null)
   const surface = useRef<HTMLDivElement>(null),
+    lastTurn = useRef(0),
     notice = useRef(0),
     dragPage = useRef(-1)
   const preview = mode === 'preview',
@@ -188,6 +266,19 @@ function App() {
           ? widthZoom
           : Math.min(100, widthZoom)
   const scale = Math.max(0.004, percent / 75)
+  const readScale = (sheet: Sheet) => {
+    const fit = (size.w - pad) / sheet.w
+    return Math.max(
+      0.004,
+      typeof zoom === 'number'
+        ? zoom / 75
+        : zoom === 'width'
+          ? fit
+          : zoom === 'page'
+            ? Math.min(fit, (size.h - 52) / sheet.h)
+            : Math.min(100 / 75, fit),
+    )
+  }
   const normalized = (s: string) => (matchCase ? s : s.toLocaleLowerCase('es'))
   const results: { idx: number; block: Block; at: number }[] = []
   if (find && query)
@@ -458,7 +549,7 @@ function App() {
     setState({ ...state, i: n, selected: id })
     setEditing(false)
     setMenu('')
-    if (mobile) setLeft(false)
+    if (mobile || !pinned) setLeft(false)
   }
   function arrange(action: 'add' | 'remove' | 'copy' | 'move', index = i, to = i + 1) {
     const list = [...pages],
@@ -521,11 +612,14 @@ function App() {
       setDirty(false)
       setZoom('auto')
       setFind(false)
-      setMode('edit')
+      setMode(
+        src === 'demo' || src === 'blank' || (src instanceof File && src.name.endsWith('.pliego'))
+          ? 'edit'
+          : 'read',
+      )
       setEditing(false)
       undo.current = []
       redo.current = []
-      document.title = next.name + ' · Pliego'
       if (!mobile) setRight(true)
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
@@ -660,7 +754,7 @@ function App() {
     setStudio(false)
     setComparison(undefined)
     setEditing(false)
-    setMode('edit')
+    if (mode !== 'read') setMode('edit')
     setFind(false)
     notify(info + ' · Ctrl+Z para deshacer')
   }
@@ -841,8 +935,17 @@ function App() {
     setMenu('')
   }
   useEffect(() => {
-    load(new URLSearchParams(location.search).get('ejemplo') === 'estructura' ? 'structure' : 'demo')
+    load(initial)
+    return () => {
+      if (sessions.current.size) api('close', { keys: [...sessions.current] }).catch(() => {})
+    }
   }, [])
+  useEffect(() => {
+    if (doc) report(doc.name, dirty)
+  }, [doc?.name, dirty])
+  useEffect(() => {
+    if (active && doc) document.title = doc.name + ' · Pliego'
+  }, [active, doc?.name])
   useEffect(() => {
     const narrow = matchMedia('(max-width:860px)')
     const updatePanels = () => {
@@ -886,11 +989,12 @@ function App() {
     const ob = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }))
     ob.observe(el)
     return () => ob.disconnect()
-  }, [!!doc])
+  }, [!!doc, mode === 'read', active])
   useEffect(() => {
-    surface.current?.scrollTo(0, 0)
-    document.querySelector('.pageItem.current')?.scrollIntoView({ block: 'nearest' })
-  }, [p?.uid])
+    if (!active) return
+    if (mode !== 'read') surface.current?.scrollTo(0, 0)
+    surface.current?.closest('main')?.querySelector('.pageItem.current')?.scrollIntoView({ block: 'nearest' })
+  }, [p?.uid, mode === 'read', active])
   useEffect(() => {
     const exit = (e: BeforeUnloadEvent) => {
       if (dirty) {
@@ -903,7 +1007,7 @@ function App() {
   }, [dirty])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (tools || structure) return
+      if (!active || tools || structure) return
       if (modal) {
         if (e.key === 'Escape') setModal(undefined)
         return
@@ -938,7 +1042,7 @@ function App() {
         if (menu) setMenu('')
         else if (studio) openStudio(false)
         else if (find) setFind(false)
-        else tool('edit')
+        else if (mode !== 'read') tool('edit')
         return
       }
       if (typing && target.tagName !== 'TEXTAREA') return
@@ -1050,18 +1154,19 @@ function App() {
       onDrop={(e) => {
         e.preventDefault()
         setDragging(false)
-        const f = e.dataTransfer.files[0]
-        if (f && !busy && !tools && !modal && !structure) requestOpen(f)
+        const files = Array.from(e.dataTransfer.files)
+        if (files.length && !busy && !tools && !modal && !structure) open(files)
       }}
     >
       <input
         hidden
         ref={file}
+        multiple
         type="file"
         accept=".pdf,.pliego"
         onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (f) requestOpen(f)
+          const files = Array.from(e.target.files || [])
+          if (files.length) open(files)
           e.target.value = ''
         }}
       />
@@ -1081,7 +1186,7 @@ function App() {
           <header>
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 3.2.1</span>
+              <span>Pliego 3.3.0</span>
             </div>
             <i className="separator" />
             <div className="popover filename">
@@ -1239,6 +1344,14 @@ function App() {
             {!preview ? (
               <div className="tools">
                 <button
+                  title="Lectura continua"
+                  className={mode === 'read' ? 'selectedTool' : ''}
+                  onClick={() => tool('read')}
+                >
+                  <BookOpen />
+                  <span>Lectura</span>
+                </button>
+                <button
                   title="Editar texto"
                   className={mode === 'edit' && !find ? 'selectedTool' : ''}
                   onClick={() => tool('edit')}
@@ -1355,7 +1468,7 @@ function App() {
               <button title="Ajustar página" onClick={() => setZoom(zoom === 'page' ? 'auto' : 'page')}>
                 <Maximize />
               </button>
-              {!preview && (!right || mobile) && (
+              {!preview && mode !== 'read' && (!right || mobile) && (
                 <button
                   title="Mostrar propiedades"
                   onClick={() => {
@@ -1378,7 +1491,7 @@ function App() {
                 if (action === 'reverse') {
                   if (pages.length < 2) return notify('El documento tiene una sola página.')
                   apply({ pages: [...pages].reverse(), i: pages.length - 1 - i })
-                  setMode('edit')
+                  if (mode !== 'read') setMode('edit')
                   notify('Orden invertido · Ctrl+Z para deshacer')
                   return
                 }
@@ -1388,9 +1501,18 @@ function App() {
           )}
           <main>
             {left && (
-              <aside className="pages">
+              <aside className={'pages' + (!pinned ? ' unpinned' : '')}>
                 <div className="sideTitle">
                   Páginas<span className="badge">{pages.length}</span>
+                  <button
+                    title={pinned ? 'Desfijar páginas' : 'Fijar páginas'}
+                    onClick={() => {
+                      pin(!pinned)
+                      localStorage.setItem('pliego-pin', pinned ? 'off' : 'on')
+                    }}
+                  >
+                    {pinned ? <PinOff /> : <Pin />}
+                  </button>
                   <button title="Ocultar páginas" onClick={() => setLeft(false)}>
                     <PanelLeftClose />
                   </button>
@@ -1465,7 +1587,12 @@ function App() {
                 )}
               </aside>
             )}
-            <div className="center">
+            <div
+              className="center"
+              onPointerDown={() => {
+                if (!pinned && left) setLeft(false)
+              }}
+            >
               {find && (
                 <div className="findBar">
                   <div>
@@ -1516,27 +1643,59 @@ function App() {
                   </div>
                 </div>
               )}
-              <div
-                className="surface"
-                ref={surface}
-                onMouseDown={(e) => {
-                  if (e.target === e.currentTarget) select()
-                }}
-              >
-                <Canvas
-                  key={p.uid}
-                  p={p}
-                  session={doc.key}
-                  scale={scale}
-                  selected={selected}
-                  editing={editing}
-                  select={select}
-                  mode={mode}
-                  change={change}
-                  add={add}
-                  matches={results.filter((hit) => hit.idx === i).map((hit) => hit.block.id)}
+              {mode === 'read' ? (
+                <Reader
+                  key={doc.key}
+                  active={active}
+                  pages={pages}
+                  doc={doc}
+                  i={i}
+                  surface={surface}
+                  scaleFor={readScale}
+                  go={go}
+                  track={(n) => setState((prev) => ({ ...prev, i: n, selected: undefined }))}
                 />
-              </div>
+              ) : (
+                <div
+                  className="surface"
+                  ref={surface}
+                  onWheel={(e) => {
+                    if (e.ctrlKey || editing || !e.deltaY || Date.now() - lastTurn.current < 350) return
+                    const el = e.currentTarget
+                    const step = e.deltaY > 0 ? 1 : -1
+                    if (
+                      (step > 0
+                        ? el.scrollTop + el.clientHeight >= el.scrollHeight - 1
+                        : el.scrollTop <= 0) &&
+                      pages[i + step]
+                    ) {
+                      lastTurn.current = Date.now()
+                      go(i + step)
+                      if (step < 0)
+                        requestAnimationFrame(() =>
+                          requestAnimationFrame(() => (el.scrollTop = el.scrollHeight)),
+                        )
+                    }
+                  }}
+                  onMouseDown={(e) => {
+                    if (e.target === e.currentTarget) select()
+                  }}
+                >
+                  <Canvas
+                    key={p.uid}
+                    p={p}
+                    session={doc.key}
+                    scale={scale}
+                    selected={selected}
+                    editing={editing}
+                    select={select}
+                    mode={mode}
+                    change={change}
+                    add={add}
+                    matches={results.filter((hit) => hit.idx === i).map((hit) => hit.block.id)}
+                  />
+                </div>
+              )}
             </div>
             <Assistant
               key={workspace.current}
@@ -1556,7 +1715,7 @@ function App() {
               notify={notify}
               diff={comparison}
             />
-            {right && !preview && !studio && (
+            {right && !preview && !studio && mode !== 'read' && (
               <Inspector
                 p={p}
                 b={b}
@@ -1613,17 +1772,19 @@ function App() {
               </button>
             </div>
             <span className="hint">
-              {preview
-                ? 'Vista previa de la copia final'
-                : mode === 'text'
-                  ? 'Haz clic o arrastra para crear un cuadro de texto'
-                  : mode === 'mark'
-                    ? 'Arrastra sobre la zona que quieres resaltar'
-                    : editing
-                      ? 'Esc para terminar de editar'
-                      : b
-                        ? 'Arrastra para mover · Usa los controles para cambiar el tamaño'
-                        : 'Haz clic en el texto que quieres editar'}
+              {mode === 'read'
+                ? 'Lectura continua · Desplázate entre páginas'
+                : preview
+                  ? 'Vista previa de la copia final'
+                  : mode === 'text'
+                    ? 'Haz clic o arrastra para crear un cuadro de texto'
+                    : mode === 'mark'
+                      ? 'Arrastra sobre la zona que quieres resaltar'
+                      : editing
+                        ? 'Esc para terminar de editar'
+                        : b
+                          ? 'Arrastra para mover · Usa los controles para cambiar el tamaño'
+                          : 'Haz clic en el texto que quieres editar'}
             </span>
             <div className="local">
               <ShieldCheck />
@@ -1974,4 +2135,4 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<Workspace />)

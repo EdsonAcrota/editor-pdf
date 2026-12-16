@@ -25,6 +25,8 @@ import ai_engine
 import semantic
 import pdf_tools
 import stamps
+import page_tools
+import hashlib
 import forms_pdf
 import tables_pdf
 import embedded
@@ -175,7 +177,7 @@ def register_pdf(data, name, password):
             documents.pop(old)
     documents[key] = session
     return dict(key=key, name=name, pages=session.pages, fonts=motor.FONT_FAMILIES,
-                protected=protected, bytes=len(data))
+                protected=protected, bytes=len(data), fingerprint=hashlib.sha256(data).hexdigest())
 
 
 @app.post("/api/ping")
@@ -453,6 +455,17 @@ def convert():
         return Response(content, mimetype=mime)
 
 
+@app.post("/api/detect-fields")
+def detect_fields():
+    req = request.json
+    session = lookup(req["key"])
+    spec = req["page"]
+    with LOCK, session.open() as doc:
+        page = doc[source_index(session, spec["src"])] if spec["src"] is not None else blank(doc, spec)
+        paint(page, session, spec, True)
+        return jsonify(page_tools.detect(page))
+
+
 @app.post("/api/stamps/clean")
 def clean_stamp():
     lookup(request.form["key"])
@@ -478,10 +491,12 @@ def tools():
                 return jsonify(unchanged=True)
             password = options["password"] if action == "protect" else session.password
             focus = request.form.get("current", type=int)
-            if action in ("rotate", "number", "watermark", "stamp", "header"):
+            if action in ("rotate", "number", "watermark", "stamp", "header", "crop", "resize", "split"):
                 selected = pdf_tools._selection(options.get("range", ""), len(specs))
                 if focus not in selected:
                     focus = selected[0]
+                if action == "split":
+                    focus += sum(i < focus for i in selected)
             revision = register_pdf(result, session.name, password)
             return jsonify(document=revision, previous=len(data), focus=focus)
     return Response(result, mimetype="application/pdf", headers={"X-Original-Size":str(len(data))})

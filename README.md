@@ -1,8 +1,21 @@
-# Pliego 3.2.1 · Editor de PDF para Windows
+# Pliego 3.3.0 · Editor de PDF para Windows
 
 Este fork de [Pliego](https://github.com/jceronch1/editor-pdf) incorpora un administrador de sellos, marcas de agua con imágenes, encabezados e inversión del orden de las páginas. El PDF y las fotos se procesan en tu equipo.
 
-![Administrador de sellos con una vista previa en el PDF](capturas/Sellos.png)
+![Lectura continua con varios archivos abiertos](capturas/Lectura.png)
+
+### Leer, anotar y medir
+
+- Selecciona varios archivos en **Abrir PDF** o arrástralos juntos para abrirlos en pestañas. Desplázate con la rueda o elige **Lectura → Mano**. La chincheta de **Páginas** permite fijar o soltar el panel.
+- Selecciona texto para escucharlo, traducirlo al español o añadir una nota. La traducción integrada depende del navegador y de los idiomas instalados. El enlace a Google Traductor envía la selección solo cuando lo pulsas.
+- **Notas** guarda cada comentario en el navegador para el mismo PDF. Exporta el JSON para conservar una copia independiente.
+- **Medir** permite calibrar cada plano con una distancia conocida. Marca dos puntos, escribe la distancia real, elige la unidad y pulsa **Fijar escala**. Marca otros dos puntos para medir.
+
+### Preparar hojas y formularios
+
+Usa **Dividir hojas → Izquierda y derecha → A4** para convertir dos A5 juntas en dos A4. Usa **Recortar** para dibujar el área que quieres conservar, o **Tamaño de página** para ajustar un documento combinado a A3, A4 o A5.
+
+En **Estructura → Formularios → Detectar campos de esta página**, revisa las sugerencias y pulsa **Aplicar cambios** para generar campos interactivos.
 
 ## Cómo abrir Pliego en Windows
 
@@ -85,7 +98,7 @@ Abre **Asistente IA → Configurar IA**. Con Ollama abierto, selecciona uno de l
 
 ## Compilar el ejecutable
 
-Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.2.1.exe`.
+Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.3.0.exe`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3

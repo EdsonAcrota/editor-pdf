@@ -5,6 +5,9 @@ import {
   FileStack,
   Scissors,
   RotateCw,
+  Crop,
+  Columns2,
+  Scaling,
   Hash,
   Stamp,
   Droplets,
@@ -25,6 +28,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { api, prepareDoc, save, spec, type Doc, type Sheet } from './model'
+import { CropBox } from './CropBox'
 
 const tools = [
   ['merge', 'Unir PDF', 'Añade otro documento al final.', FileStack, 'Unido'],
@@ -37,6 +41,27 @@ const tools = [
   ],
   ['rotate', 'Girar páginas', 'Cambia la orientación del papel.', RotateCw, 'Girado'],
   ['reverse', 'Invertir orden', 'Invierte el orden de las páginas.', ArrowDownUp, 'Invertido'],
+  [
+    'crop',
+    'Recortar',
+    'Arrastra sobre la vista previa para conservar una zona. El resto queda oculto, no se borra.',
+    Crop,
+    'Recortado',
+  ],
+  [
+    'split',
+    'Dividir hojas',
+    'Convierte cada mitad en una página independiente, de izquierda a derecha o de arriba abajo.',
+    Columns2,
+    'Dividido',
+  ],
+  [
+    'resize',
+    'Tamaño de página',
+    'Ajusta el contenido al papel sin deformarlo. Se conserva la orientación.',
+    Scaling,
+    'Redimensionado',
+  ],
   ['number', 'Numerar páginas', 'Coloca un número consecutivo al pie.', Hash, 'Numerado'],
   ['header', 'Encabezado', 'Añade texto en el margen superior de las páginas.', PanelTop, 'Con encabezado'],
   ['stamp', 'Sellos', 'Quita el fondo blanco de una foto y coloca el sello en el PDF.', Stamp, 'Sellado'],
@@ -68,7 +93,7 @@ export function ToolBar({ pick }: { pick: (action: Tool) => void }) {
           key={action}
           title={label}
           onClick={() => pick(action)}
-          className={n < 4 ? 'pageAction' : n < 8 ? 'stampAction' : n < 10 ? 'fileAction' : 'readAction'}
+          className={n < 7 ? 'pageAction' : n < 11 ? 'stampAction' : n < 13 ? 'fileAction' : 'readAction'}
         >
           <Icon />
           <span>{label}</span>
@@ -92,7 +117,14 @@ const kb = (bytes: number) =>
   bytes > 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.ceil(bytes / 1024) + ' KB'
 
 export function Toolbox({ doc, pages, current, close, discuss, go, action, commit }: Props) {
-  const [range, setRange] = useState(action === 'extract' || action === 'stamp' ? String(current + 1) : ''),
+  const [offset, setOffset] = useState([0, 0])
+  const [paper, setPaper] = useState('A4')
+  const [axis, setAxis] = useState('vertical')
+  const [flatten, setFlatten] = useState(false)
+  const [box, setBox] = useState([0.05, 0.05, 0.95, 0.95])
+  const [range, setRange] = useState(
+      ['extract', 'stamp', 'crop'].includes(action) ? String(current + 1) : '',
+    ),
     [degrees, setDegrees] = useState(90)
   const [file, setFile] = useState<File>(),
     [error, setError] = useState(''),
@@ -187,6 +219,12 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
           angle,
           width,
           anchor,
+          dx: offset[0],
+          dy: offset[1],
+          paper,
+          axis,
+          box,
+          flatten,
           password: action === 'protect' ? password : undefined,
         }),
       )
@@ -345,7 +383,17 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
                 />
               </label>
             )}
-            {['number', 'watermark', 'stamp', 'header', 'extract', 'rotate'].includes(action) && (
+            {[
+              'number',
+              'watermark',
+              'stamp',
+              'header',
+              'extract',
+              'rotate',
+              'split',
+              'resize',
+              'crop',
+            ].includes(action) && (
               <label>
                 Páginas
                 <input
@@ -355,6 +403,40 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
                   onChange={(e) => setRange(e.target.value)}
                 />
                 <small>Usa intervalos como 1-3, 5. Deja el campo vacío para incluir todas.</small>
+              </label>
+            )}
+            {action === 'crop' && (
+              <CropBox page={pages[previewIndex]} session={doc.key} box={box} setBox={setBox} />
+            )}
+            {action === 'split' && (
+              <label>
+                Orden de las mitades
+                <select className="field" value={axis} onChange={(e) => setAxis(e.target.value)}>
+                  <option value="vertical">Izquierda y derecha</option>
+                  <option value="horizontal">Superior e inferior</option>
+                </select>
+              </label>
+            )}
+            {action === 'split' && (
+              <label>
+                <input
+                  type="checkbox"
+                  style={{ width: 'auto' }}
+                  checked={flatten}
+                  onChange={(e) => setFlatten(e.target.checked)}
+                />{' '}
+                Permitir copia estática de todo el PDF si hay formularios o anotaciones. Se pierden los
+                enlaces y la interactividad.
+              </label>
+            )}
+            {['split', 'resize'].includes(action) && (
+              <label>
+                Papel de destino
+                <select className="field" value={paper} onChange={(e) => setPaper(e.target.value)}>
+                  {['A3', 'A4', 'A5'].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
               </label>
             )}
             {action === 'rotate' && (
@@ -448,6 +530,8 @@ export function Toolbox({ doc, pages, current, close, discuss, go, action, commi
                 setAnchor={setAnchor}
                 opacity={opacity}
                 setOpacity={setOpacity}
+                offset={offset}
+                setOffset={setOffset}
               />
             )}
             {action === 'watermark' && !useStamp && (
