@@ -51,6 +51,8 @@ class Document:
     index: list = field(default_factory=list)
     scans: dict = field(default_factory=dict)
     seen: float = field(default_factory=time.monotonic)
+    signed: bool = False
+    can_edit: bool = True
 
     def open(self):
         doc = fitz.open(stream=self.data, filetype="pdf")
@@ -61,7 +63,8 @@ class Document:
                 abort(401, "Este PDF requiere una contraseña válida.")
         else:
             auth = 1
-        if not doc.permissions & fitz.PDF_PERM_MODIFY and not auth & 4:
+        self.can_edit = bool(doc.permissions & fitz.PDF_PERM_MODIFY or auth & 4)
+        if not self.can_edit and not (self.signed or pdf_tools._signed(doc, self.data)):
             doc.close()
             abort(401, "Se requiere la contraseña de propietario para modificar este archivo.")
         return doc
@@ -160,8 +163,7 @@ def register_pdf(data, name, password):
         if len(doc) < 1:
             abort(422, "El documento no contiene páginas.")
         protected = doc.xref_get_key(-1, "Encrypt")[0] != "null"
-        if pdf_tools._signed(doc, data):
-            abort(422, "El PDF tiene una firma digital. Usa una copia sin firmar para editar.")
+        session.signed = pdf_tools._signed(doc, data)
         for page in doc:
             if page.rect.is_empty or page.rect.is_infinite:
                 abort(422, "Se encontró una página con dimensiones inválidas.")
@@ -169,10 +171,10 @@ def register_pdf(data, name, password):
             # Resources may be shared with a duplicate page. Only count images
             # actually drawn here, including inline images with no resource ID.
             images = embedded.placements(page)
-            fields = forms_pdf.extract(page) if doc.is_form_pdf else []
+            fields = forms_pdf.extract(page) if doc.is_form_pdf and not session.signed else []
             session.pages.append(dict(src=page.number, w=page.rect.width, h=page.rect.height,
                                       fields=fields, blocks=public(items), hasImages=bool(images), images=images,
-                                      blank=not (items or fields or images or page.get_contents() or page.first_annot)))
+                                      blank=not (session.signed or items or fields or images or page.get_contents() or page.first_annot)))
             session.index.append({block["id"]: block for block in items})
     key = secrets.token_urlsafe(24)
     for old, item in list(documents.items()):
@@ -180,6 +182,7 @@ def register_pdf(data, name, password):
             documents.pop(old)
     documents[key] = session
     return dict(key=key, name=name, pages=session.pages, fonts=motor.FONT_FAMILIES,
+                signed=session.signed, canEdit=session.can_edit,
                 protected=protected, bytes=len(data), fingerprint=hashlib.sha256(data).hexdigest())
 
 
@@ -267,6 +270,37 @@ def original():
     return Response(lookup(request.json["key"]).data, mimetype="application/pdf")
 
 
+@app.post("/api/editable-copy")
+def editable_copy():
+    session = lookup(request.json["key"])
+    if not session.signed or request.json.get("confirmed") is not True:
+        abort(422, "Confirma la creación de una copia sin firma.")
+    # Open an independent document from immutable bytes. Never update the source session.
+    with LOCK, session.open() as doc:
+        if not session.can_edit:
+            abort(403, "Abre el documento con la contraseña de propietario para editar una copia.")
+        for page in doc:
+            for widget in list(page.widgets(types=[fitz.PDF_WIDGET_TYPE_SIGNATURE])):
+                page.delete_widget(widget)
+        if doc.is_form_pdf:
+            doc.bake(annots=False, widgets=True)
+        catalog = doc.pdf_catalog()
+        for field in ("Perms", "AcroForm", "DSS"):
+            doc.xref_set_key(catalog, field, "null")
+        data = doc.tobytes(garbage=4, deflate=True, encryption=fitz.PDF_ENCRYPT_KEEP)
+        with fitz.open("pdf", data) as copy:
+            if copy.needs_pass and not copy.authenticate(session.password):
+                abort(422, "No se pudo comprobar la copia protegida.")
+            if pdf_tools._signed(copy, data):
+                abort(422, "No se pudo generar una copia sin firma. El original sigue intacto.")
+    return Response(data, mimetype="application/pdf")
+
+
+def require_editable(session):
+    if session.signed:
+        abort(403, "PDF firmado en modo lectura. Crea una copia sin firma para editar.")
+
+
 def source_index(session, src):
     if type(src) is not int or not 0 <= src < len(session.pages):
         abort(422, "Página de origen inválida.")
@@ -279,6 +313,7 @@ def ocr_images():
     req = request.json
     with LOCK:
         session = lookup(req["key"])
+        require_editable(session)
         sources = []
         with session.open() as doc:
             for sheet in req["pages"]:
@@ -312,6 +347,7 @@ def ocr():
     with LOCK:
         req = request.json
         session = lookup(req["key"])
+        require_editable(session)
         src = source_index(session, req["src"])
         mixed = bool(session.pages[src]["blocks"])
         if mixed and (not session.pages[src]["hasImages"] or req.get("mixed") is not True):
@@ -432,8 +468,11 @@ def render():
         spec = req["page"]
         with session.open() as doc:
             src = spec["src"]
-            page = doc[source_index(session, src)] if src is not None else blank(doc, spec)
-            paint(page, session, spec, req.get("preview", False))
+            if session.signed:
+                page = doc[source_index(session, src)]
+            else:
+                page = doc[source_index(session, src)] if src is not None else blank(doc, spec)
+                paint(page, session, spec, req.get("preview", False))
             scale = min(num(req["scale"], .001, 12), 6400 / max(page.rect.width, page.rect.height),
                         math.sqrt(16_000_000 / page.rect.get_area()))
             pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
@@ -456,6 +495,7 @@ def export_pdf(session, specs):
                     and not p.get("fields") and not p.get("newFields") and not p.get("imageEdits")
                     for i, p in enumerate(specs))):
             return session.data
+        require_editable(session)
         with session.open() as doc:
             order = []
             # MuPDF select() removes the AcroForm dictionary. Keep original field
@@ -540,6 +580,7 @@ def clean_stamp():
 @app.post("/api/tools")
 def tools():
     session = lookup(request.form["key"])
+    require_editable(session)
     specs = json.load(request.files["pages"])
     extra = request.files.get("extra")
     options = json.loads(request.form["options"])

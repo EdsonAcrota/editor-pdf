@@ -69,6 +69,8 @@ export type Doc = {
   pages: Sheet[]
   fonts: string[]
   protected: boolean
+  signed?: boolean
+  canEdit?: boolean
   bytes: number
   demo?: boolean
   sourcePages?: Sheet[]
@@ -358,6 +360,7 @@ export async function openFile(source: Source, password = ''): Promise<Doc> {
   const doc: Doc = await (await api('open', data)).json()
   doc.demo = source === 'demo'
   prepareDoc(doc)
+  if (doc.signed) return doc
   if (restore) {
     const scanned = new Map<string, Block[]>()
     for (const p of restore.pages) {

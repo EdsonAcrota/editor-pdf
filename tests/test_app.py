@@ -189,8 +189,49 @@ class TestEditorAPI(unittest.TestCase):
         self.export(key, pages + [_page(0)], status=422)
         self.export(key, pages[1:], status=422)
 
-    def test_reject_signature_without_a_visible_widget(self):
-        self.load(_source() + b"\n% /ByteRange [0 844 932 52]\n", status=422)
+    def test_signed_read_only_and_independent_copy(self):
+        data = _source() + b"\n% /ByteRange [0 844 932 52]\n"
+        opened = self.load(data)
+        self.assertTrue(opened["signed"])
+        key = opened["key"]
+        self.render(key, _page())
+        self.assertEqual(self.export(key, [_page()]), data)
+        self.export(key, [_page(items=[_text("Cambio")])], 403)
+        self.request_api("editable-copy", 422, json={"key":key})
+        copy = self.request_api("editable-copy", json={"key":key,"confirmed":True}).data
+        editable = self.load(copy)
+        self.assertFalse(editable["signed"])
+        changed = self.export(editable["key"], [_page(items=[_text("Cambio")])])
+        with fitz.open("pdf", changed) as pdf:
+            self.assertIn("Cambio",pdf[0].get_text())
+        self.assertEqual(self.request_api("original",json={"key":key}).data,data)
+
+    def test_certified_permissions_and_form_fields(self):
+        with fitz.open("pdf", _source()) as pdf:
+            page = pdf[0]
+            for pos, kind in enumerate([fitz.PDF_WIDGET_TYPE_SIGNATURE,fitz.PDF_WIDGET_TYPE_TEXT]):
+                field = fitz.Widget()
+                field.field_type = kind
+                field.field_name = f"field{pos}"
+                field.rect = fitz.Rect(10,170+40*pos,190,200+40*pos)
+                if pos:
+                    field.field_value = "Valor de prueba"
+                page.add_widget(field)
+            pdf.xref_set_key(pdf.pdf_catalog(),"Perms","<</DocMDP <</Type /Sig>>>>")
+            data = pdf.tobytes(encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="autor",
+                               user_pw="lector",permissions=fitz.PDF_PERM_PRINT)
+        reader=self.load(data,"lector")
+        self.assertFalse(reader["canEdit"])
+        self.render(reader["key"],_page())
+        self.request_api("editable-copy",403,json={"key":reader["key"],"confirmed":True})
+        owner=self.load(data,"autor")
+        copy=self.request_api("editable-copy",json={"key":owner["key"],"confirmed":True}).data
+        with fitz.open("pdf",copy) as pdf:
+            self.assertTrue(pdf.needs_pass)
+            self.assertTrue(pdf.authenticate("autor"))
+            self.assertFalse(pdf.is_form_pdf)
+            self.assertIn("Valor de prueba",pdf[0].get_text())
+        self.assertFalse(self.load(copy,"autor")["signed"])
 
     def test_preserve_password_and_permissions(self):
         data = _source(encrypted=True)

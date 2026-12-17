@@ -102,8 +102,10 @@ const exportFormats = {
   txt: 'Texto (.txt)',
 }
 type ExportKind = keyof typeof exportFormats
-type Modal = 'convert' | 'password' | 'rename' | 'ocr' | 'help' | 'discard' | 'warning' | 'error'
+class EditableCopy extends File {}
+type Modal = 'copy' | 'convert' | 'password' | 'rename' | 'ocr' | 'help' | 'discard' | 'warning' | 'error'
 const labels = {
+  copy: 'Editar una copia sin firma',
   convert: 'Exportar el documento',
   password: 'PDF protegido',
   rename: 'Nombre del documento',
@@ -616,7 +618,11 @@ function App({
       setZoom('auto')
       setFind(false)
       setMode(
-        src === 'demo' || src === 'blank' || (src instanceof File && src.name.endsWith('.pliego'))
+        !next.signed &&
+          (src instanceof EditableCopy ||
+            src === 'demo' ||
+            src === 'blank' ||
+            (src instanceof File && src.name.endsWith('.pliego')))
           ? 'edit'
           : 'read',
       )
@@ -697,8 +703,30 @@ function App({
       setBusy('')
     }
   }
+  async function signedFile(copy: boolean) {
+    if (!doc?.signed || busy) return
+    setModal(undefined)
+    setBusy(copy ? 'Creando copia sin firma…' : 'Recuperando original…')
+    try {
+      const blob = await (
+        await api(copy ? 'editable-copy' : 'original', { key: doc.key, confirmed: copy })
+      ).blob()
+      if (copy)
+        open([
+          new EditableCopy([blob], basename(doc.name) + ' - copia sin firma.pdf', {
+            type: 'application/pdf',
+          }),
+        ])
+      else save(blob, doc.name)
+    } catch (e) {
+      fail(e)
+    } finally {
+      setBusy('')
+    }
+  }
   async function download(asProject = false, confirmed = false) {
     if (!doc) return
+    if (doc.signed) return signedFile(false)
     setMenu('')
     setEditing(false)
     if (!confirmed && !asProject) {
@@ -1053,6 +1081,12 @@ function App({
       const target = e.target as HTMLElement,
         typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
       if (target.closest('.assistant')) return
+      if (
+        doc.signed &&
+        !(ctrl && ['s', 'o', '+', '=', '-', '0'].includes(k)) &&
+        !['pageup', 'pagedown', 'escape'].includes(k)
+      )
+        return
       if (ctrl && e.shiftKey && k === 'a') {
         e.preventDefault()
         openStudio(!studio)
@@ -1230,146 +1264,174 @@ function App({
             )}
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 3.6.0</span>
+              <span>Pliego 3.6.1</span>
             </div>
             <i className="separator" />
-            <div className="popover filename">
-              <button onClick={() => toggle('file')} title="Archivo y proyecto">
-                {doc.protected && <ShieldCheck aria-label="PDF protegido" />}
-                <span>{doc.name}</span>
-                {dirty && <i className="dirty" />}
-                <ChevronDown />
-              </button>
-              {menu === 'file' && (
-                <div className="menu">
-                  <button
-                    onClick={() => {
-                      setInput(basename(doc.name))
-                      setModal('rename')
-                      setMenu('')
-                    }}
-                  >
-                    <PenLine />
-                    Cambiar nombre
-                  </button>
-                  <button onClick={() => requestOpen('blank')}>
-                    <FilePlus2 />
-                    Nuevo PDF en blanco
-                  </button>
-                  <button onClick={() => requestOpen('demo')}>
-                    <BookOpen />
-                    Abrir ejemplo
-                  </button>
-                  <button onClick={() => requestOpen('structure')}>
-                    <PanelsTopLeft />
-                    Ejemplo de estructura
-                  </button>
-                  <hr />
-                  <button onClick={() => download(true)}>
-                    <Save />
-                    Guardar proyecto
-                  </button>
-                  <button
-                    onClick={() => {
-                      setModal('help')
-                      setMenu('')
-                    }}
-                  >
-                    <HelpCircle />
-                    Ayuda y atajos
-                  </button>
+            {doc.signed ? (
+              <>
+                <div className="signedLabel" title={doc.name + ' · Firma detectada, validez sin verificar'}>
+                  <ShieldCheck />
+                  Firmado · Solo lectura
                 </div>
-              )}
-            </div>
-            <div className="grow" />
-            <button
-              className="aiLaunch"
-              aria-pressed={studio}
-              title="Asistente IA"
-              onClick={() => openStudio(!studio)}
-            >
-              <Sparkles />
-              <span>Asistente IA</span>
-            </button>
-            <button
-              className={'preview ' + (preview ? 'selectedTool' : '')}
-              title="Vista previa"
-              onClick={() => tool(preview ? 'edit' : 'preview')}
-            >
-              {preview ? (
-                <>
-                  <ArrowLeft />
-                  <span>Volver a editar</span>
-                </>
-              ) : (
-                <>
-                  <Eye />
-                  <span>Vista previa</span>
-                </>
-              )}
-            </button>
-            <button
-              className="outline open"
-              title="Abrir PDF o proyecto (Ctrl+O)"
-              onClick={() => file.current?.click()}
-            >
-              <FolderOpen />
-              <span>Abrir PDF</span>
-            </button>
-            <div className="popover export">
-              <button className="primary" title="Exportar PDF (Ctrl+S)" onClick={() => download()}>
-                <Download />
-                <span>Exportar PDF</span>
-              </button>
-              <button className="primary" title="Otras opciones de guardado" onClick={() => toggle('save')}>
-                <ChevronDown />
-              </button>
-              {menu === 'save' && (
-                <div className="menu end">
-                  <button onClick={() => download()}>
-                    <FileDown />
-                    Descargar PDF
+                <div className="grow" />
+                <button className="outline" title="Abrir PDF" onClick={() => file.current?.click()}>
+                  <FolderOpen />
+                  <span>Abrir PDF</span>
+                </button>
+                <button title="Descargar original" onClick={() => signedFile(false)}>
+                  <Download />
+                  <span>Descargar original</span>
+                </button>
+                <button className="primary" title="Editar una copia" onClick={() => setModal('copy')}>
+                  <Copy />
+                  <span>Editar una copia</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="popover filename">
+                  <button onClick={() => toggle('file')} title="Archivo y proyecto">
+                    {doc.protected && <ShieldCheck aria-label="PDF protegido" />}
+                    <span>{doc.name}</span>
+                    {dirty && <i className="dirty" />}
+                    <ChevronDown />
                   </button>
-                  <hr />
-                  <button onClick={() => chooseFormat('png')}>
-                    <ImageIcon />
-                    Imágenes PNG o JPG
-                  </button>
-                  <button onClick={() => chooseFormat('docx')}>
-                    <FileType />
-                    Word (.docx)
-                  </button>
-                  <button onClick={() => chooseFormat('xlsx')}>
-                    <SheetIcon />
-                    Excel (.xlsx)
-                  </button>
-                  <button onClick={() => chooseFormat('txt')}>
-                    <FileText />
-                    Texto (.txt)
-                  </button>
-                  <hr />
-                  <button onClick={() => download(true)}>
-                    <Save />
-                    Guardar proyecto editable
-                  </button>
+                  {menu === 'file' && (
+                    <div className="menu">
+                      <button
+                        onClick={() => {
+                          setInput(basename(doc.name))
+                          setModal('rename')
+                          setMenu('')
+                        }}
+                      >
+                        <PenLine />
+                        Cambiar nombre
+                      </button>
+                      <button onClick={() => requestOpen('blank')}>
+                        <FilePlus2 />
+                        Nuevo PDF en blanco
+                      </button>
+                      <button onClick={() => requestOpen('demo')}>
+                        <BookOpen />
+                        Abrir ejemplo
+                      </button>
+                      <button onClick={() => requestOpen('structure')}>
+                        <PanelsTopLeft />
+                        Ejemplo de estructura
+                      </button>
+                      <hr />
+                      <button onClick={() => download(true)}>
+                        <Save />
+                        Guardar proyecto
+                      </button>
+                      <button
+                        onClick={() => {
+                          setModal('help')
+                          setMenu('')
+                        }}
+                      >
+                        <HelpCircle />
+                        Ayuda y atajos
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-            {mode === 'read' && (
-              <button
-                className="popover drawerToggle"
-                title="Herramientas PDF"
-                aria-expanded={menu === 'readerTools'}
-                onClick={() => toggle('readerTools')}
-              >
-                <LayoutGrid />
-                <span>Herramientas</span>
-              </button>
+                <div className="grow" />
+                <button
+                  className="aiLaunch"
+                  aria-pressed={studio}
+                  title="Asistente IA"
+                  onClick={() => openStudio(!studio)}
+                >
+                  <Sparkles />
+                  <span>Asistente IA</span>
+                </button>
+                <button
+                  className={'preview ' + (preview ? 'selectedTool' : '')}
+                  title="Vista previa"
+                  onClick={() => tool(preview ? 'edit' : 'preview')}
+                >
+                  {preview ? (
+                    <>
+                      <ArrowLeft />
+                      <span>Volver a editar</span>
+                    </>
+                  ) : (
+                    <>
+                      <Eye />
+                      <span>Vista previa</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  className="outline open"
+                  title="Abrir PDF o proyecto (Ctrl+O)"
+                  onClick={() => file.current?.click()}
+                >
+                  <FolderOpen />
+                  <span>Abrir PDF</span>
+                </button>
+                <div className="popover export">
+                  <button className="primary" title="Exportar PDF (Ctrl+S)" onClick={() => download()}>
+                    <Download />
+                    <span>Exportar PDF</span>
+                  </button>
+                  <button
+                    className="primary"
+                    title="Otras opciones de guardado"
+                    onClick={() => toggle('save')}
+                  >
+                    <ChevronDown />
+                  </button>
+                  {menu === 'save' && (
+                    <div className="menu end">
+                      <button onClick={() => download()}>
+                        <FileDown />
+                        Descargar PDF
+                      </button>
+                      <hr />
+                      <button onClick={() => chooseFormat('png')}>
+                        <ImageIcon />
+                        Imágenes PNG o JPG
+                      </button>
+                      <button onClick={() => chooseFormat('docx')}>
+                        <FileType />
+                        Word (.docx)
+                      </button>
+                      <button onClick={() => chooseFormat('xlsx')}>
+                        <SheetIcon />
+                        Excel (.xlsx)
+                      </button>
+                      <button onClick={() => chooseFormat('txt')}>
+                        <FileText />
+                        Texto (.txt)
+                      </button>
+                      <hr />
+                      <button onClick={() => download(true)}>
+                        <Save />
+                        Guardar proyecto editable
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {mode === 'read' && (
+                  <button
+                    className="popover drawerToggle"
+                    title="Herramientas PDF"
+                    aria-expanded={menu === 'readerTools'}
+                    onClick={() => toggle('readerTools')}
+                  >
+                    <LayoutGrid />
+                    <span>Herramientas</span>
+                  </button>
+                )}
+              </>
             )}
           </header>
           <div
             className={mode === 'read' ? 'readerDrawer popover' : 'commandRows'}
-            hidden={mode === 'read' && menu !== 'readerTools'}
+            hidden={doc.signed || (mode === 'read' && menu !== 'readerTools')}
           >
             <nav>
               <div className="history">
@@ -1591,7 +1653,7 @@ function App({
                     <div
                       key={page.uid}
                       className={'pageItem' + (j === i ? ' current' : '')}
-                      draggable={!preview}
+                      draggable={!preview && !doc.signed}
                       onDragStart={() => (dragPage.current = j)}
                       onDragEnd={() => (dragPage.current = -1)}
                       onDragOver={(e) => {
@@ -1609,7 +1671,7 @@ function App({
                         <Thumb p={page} session={doc.key} />
                         <span>{j + 1}</span>
                       </button>
-                      {!preview && (
+                      {!preview && !doc.signed && (
                         <div className="popover pageMore">
                           <button title={'Opciones página ' + (j + 1)} onClick={() => toggle('page' + j)}>
                             <Ellipsis />
@@ -1646,7 +1708,7 @@ function App({
                     </div>
                   ))}
                 </div>
-                {!preview && (
+                {!preview && !doc.signed && (
                   <div className="addPage">
                     <button className="outline" onClick={() => arrange('add')}>
                       <Plus />
@@ -1947,6 +2009,31 @@ function App({
       {modal &&
         dialog(
           <>
+            {modal === 'copy' && doc?.signed && (
+              <>
+                <p>
+                  El PDF firmado seguirá abierto sin cambios. La copia se abrirá en otra pestaña y no tendrá
+                  la firma digital ni su certificado.
+                </p>
+                <p>
+                  Los campos de firma se retirarán y los demás campos del formulario pasarán a ser contenido
+                  fijo. Las notas externas seguirán asociadas al original.
+                </p>
+                {doc.canEdit === false && (
+                  <p>Para crear una copia debes volver a abrir el PDF con la contraseña de propietario.</p>
+                )}
+                <div className="buttons">
+                  {cancel}
+                  <button
+                    disabled={doc.canEdit === false}
+                    className="primary"
+                    onClick={() => signedFile(true)}
+                  >
+                    Crear copia sin firma
+                  </button>
+                </div>
+              </>
+            )}
             {modal === 'help' && (
               <>
                 <p>

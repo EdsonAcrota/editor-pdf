@@ -5,6 +5,17 @@
 .commandRows .toolEntry b {
   display: none;
 }
+.signedLabel {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 8px;
+  background: #edf3ff;
+  color: #2753ae;
+}
 .readingApp {
   position: relative;
 }
@@ -176,14 +187,14 @@
   overscroll-behavior: contain;
 }
 .gloss.belowPage {
-    position: relative;
-    order: 5;
-    left: auto;
-    top: auto;
-    flex: none;
-    margin: 6px 63px 6px 10px;
-    width: auto;
-    max-height: 26%;
+  position: relative;
+  order: 5;
+  left: auto;
+  top: auto;
+  flex: none;
+  margin: 6px 63px 6px 10px;
+  width: auto;
+  max-height: 26%;
 }
 .gloss > div,
 .measureHandle {

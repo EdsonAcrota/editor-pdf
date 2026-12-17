@@ -1,8 +1,14 @@
-# Pliego 3.6.0 · Editor de PDF para Windows
+# Pliego 3.6.1 · Editor de PDF para Windows
 
-Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.6.0.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.6.1.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
 
 ## Trabajar en el mismo PDF
+
+### PDF con firma digital
+
+Si aparece **Firmado · Solo lectura**, puedes navegar, usar el zoom, traducir texto seleccionable, medir y tomar notas externas. Las firmas que tienen una representación visible se muestran en la página. La detección de una firma no verifica su autenticidad, la confianza en el certificado ni la vigencia. **Descargar original** o **Ctrl + S** recupera los mismos bytes que abriste.
+
+Para editar, pulsa **Editar una copia** y confirma **Crear copia sin firma**. Se abre otra pestaña con el sufijo «copia sin firma». La copia pierde las firmas digitales, retira sus campos y convierte los demás campos de formulario en contenido fijo. No uses esa copia como original firmado. Si se requiere permiso de propietario, vuelve a abrir el documento con esa contraseña. Las notas del original se conservan por separado.
 
 Mantén **Ctrl** y gira la rueda sobre la hoja para acercar o alejar solo el PDF. La rueda sin Ctrl desplaza el documento. **Ctrl+0** restaura el ajuste automático del PDF.
 
@@ -260,7 +266,7 @@ node tests/asistente.mjs
 
 La prueba del asistente usa Ollama con `qwen3.5:2b`, un modelo local de búsqueda y una entrada de Ollama Cloud. Las solicitudes externas se bloquean durante esta prueba. Para una verificación independiente de cuatro copias exportadas y del taller de arquitectura, ejecuta `python tests/verificar.py --taller` con pypdf y Poppler disponibles. Los archivos de prueba y las capturas se generan en `tmp/qa-*`.
 
-Para reconstruir el ejecutable, cierra las instancias de Pliego 3.6.0, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
+Para reconstruir el ejecutable, cierra las instancias de Pliego 3.6.1, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
 
 ## Referencias
 

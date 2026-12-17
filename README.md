@@ -1,4 +1,6 @@
-# Pliego 3.6.0 · Editor de PDF para Windows
+# Pliego 3.6.1 · Editor de PDF para Windows
+
+**PDF firmados** se abren en modo de solo lectura. **Descargar original** conserva los bytes del archivo recibido. **Editar una copia** crea otra pestaña con un PDF sin firma. Pliego detecta las firmas sin comprobar su validez criptográfica.
 
 Este fork de [Pliego](https://github.com/jceronch1/editor-pdf) incorpora un administrador de sellos, marcas de agua con imágenes, encabezados e inversión del orden de las páginas. El PDF y las fotos se procesan en tu equipo.
 
@@ -100,7 +102,7 @@ Abre **Asistente IA → Configurar IA**. Con Ollama abierto, selecciona uno de l
 
 ## Compilar el ejecutable
 
-Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.6.0.exe`.
+Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.6.1.exe`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
