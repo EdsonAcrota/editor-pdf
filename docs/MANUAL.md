@@ -1,6 +1,6 @@
-# Pliego 4.1.1 · Editor de PDF para Windows
+# Pliego 4.1.2 · Editor de PDF para Windows
 
-Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 4.1.1.exe` con doble clic. La aplicación instala una ventana independiente mediante Edge o Chrome en modo aplicación. Si ambos faltan, abre el navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 4.1.2.exe` con doble clic. La aplicación instala una ventana independiente mediante Edge o Chrome en modo aplicación. Si ambos faltan, abre el navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
 
 ## Inicio y recuperación en Windows
 
@@ -130,7 +130,7 @@ Pliego consulta primero el [diccionario local de FreeDict y WikDict](../public/a
 
 La regla de la barra derecha abre una paleta flotante. Arrástrala por el título o minimízala para trabajar sin perder la calibración.
 
-Pulsa **+ Anotar** para comentar la página o una selección. Elige un color y pulsa **Guardar nota** o **Ctrl + Enter**. Arrastra la cabecera para mover la tarjeta o minimízala mientras lees. En **Notas** puedes buscar por texto, cita, color o página, editar y eliminar. Pulsa el número de página para volver a ella.
+Pulsa **+ Anotar** para comentar la página o una selección. Elige un color y pulsa **Guardar nota** o **Ctrl + Enter**. La tarjeta se cierra y puedes seguir anotando. Arrastra la cabecera para mover la tarjeta o minimízala mientras lees. Abre **Notas** para buscar por texto, cita, color o página, editar y eliminar. Pulsa el número de página para volver a ella.
 
 Las notas se asocian al contenido exacto del PDF y al perfil de Windows en escritorio. En la versión web dependen del navegador y del sitio. Renombrar el archivo conserva esa asociación. Una copia modificada se considera otro documento. Las notas y los fragmentos se almacenan sin cifrar en el equipo. En Windows pulsa **Guardar cambios** para incrustarlos como comentarios y resaltados en el PDF. Al abrir el archivo desde el Explorador, Recientes o Abrir PDF, cada nota guardada, modificada o eliminada actualiza automáticamente el archivo vecino `nombre.notas.md`. Si arrastras el archivo, usa **Guardar como** para elegir su ubicación. Si el Markdown ya existía o lo modificaste externamente, Pliego avisa y lo conserva. Los documentos cifrados requieren confirmación para crear el Markdown en texto plano. Usa **Exportar JSON** e **Importar JSON** para trasladar las notas entre perfiles o puertos.
 
@@ -276,7 +276,7 @@ node tests/asistente.mjs
 
 La prueba del asistente usa Ollama con `qwen3.5:2b`, un modelo local de búsqueda y una entrada de Ollama Cloud. Las solicitudes externas se bloquean durante esta prueba. Para una verificación independiente de cuatro copias exportadas y del taller de arquitectura, ejecuta `python tests/verificar.py --taller` con pypdf y Poppler disponibles. Los archivos de prueba y las capturas se generan en `tmp/qa-*`.
 
-Para reconstruir el ejecutable, cierra las instancias de Pliego 4.1.1, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
+Para reconstruir el ejecutable, cierra las instancias de Pliego 4.1.2, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
 
 ## Referencias
 

@@ -1,4 +1,4 @@
-# Pliego 4.1.1 · Editor de PDF para Windows
+# Pliego 4.1.2 · Editor de PDF para Windows
 
 En lectura, Pliego reúne los fragmentos de una palabra cuando el PDF cambia de fuente dentro de ella. Esto permite seleccionar, traducir y anotar palabras con ligaduras como «fi» sin modificar el texto original. La prueba de regresión se ejecuta con `node tests/seleccion.mjs` tras compilar la interfaz.
 
@@ -36,7 +36,7 @@ En **Estructura → Formularios → Detectar campos de esta página**, revisa la
 
 ## Cómo abrir Pliego en Windows
 
-Abre `dist/Pliego-4.1.1-x64.msi` para instalar la aplicación en tu perfil. Windows crea accesos en el escritorio y en Inicio. En el Explorador, usa **Abrir con → Pliego** para PDF y proyectos. Para asociar el doble clic, selecciona Pliego como predeterminado en Windows. La instalación conserva tu lector predeterminado.
+Abre `dist/Pliego-4.1.2-x64.msi` para instalar la aplicación en tu perfil. Windows crea accesos en el escritorio y en Inicio. En el Explorador, usa **Abrir con → Pliego** para PDF y proyectos. Para asociar el doble clic, selecciona Pliego como predeterminado en Windows. La instalación conserva tu lector predeterminado.
 
 Pliego usa una ventana de aplicación de Edge o Chrome y un servidor local. **Inicio** reúne los archivos recientes abiertos con el selector de Windows o el Explorador y los borradores recuperables. Las notas, sellos y posiciones de lectura de escritorio se guardan en `%LOCALAPPDATA%\Pliego\Pliego.sqlite3`. Para trasladar datos desde versiones anteriores, importa los JSON de notas y los PNG de sellos desde la versión anterior.
 
@@ -121,7 +121,7 @@ Abre **Asistente IA → Configurar IA**. Con Ollama abierto, selecciona uno de l
 
 ## Compilar el ejecutable
 
-Para crear el MSI utiliza Python 3.12 x64 con msilib. Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 4.1.1.exe`.
+Para crear el MSI utiliza Python 3.12 x64 con msilib. Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 4.1.2.exe`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3

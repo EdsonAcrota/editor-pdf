@@ -217,6 +217,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
     return () => window.removeEventListener('keydown', dismiss)
   }, [active])
   const [draft, edit] = useState<Note>()
+  const returnToList = useRef(false)
   const [list, show] = useState(false)
   const [error, warn] = useState('')
   const storage = 'pliego-notes-' + doc.fingerprint
@@ -290,18 +291,24 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
       warn('No se pudo guardar localmente. Exporta las notas antes de salir.')
     }
   }
+  function finishNote() {
+    edit(undefined)
+    show(returnToList.current)
+    select('')
+  }
   function commit() {
     if (!draft?.text.trim()) return
     const next = { ...draft, text: draft.text.trim() }
     store(notes.some(n => n.id === next.id) ? notes.map(n => n.id === next.id ? next : n) : [...notes, next])
-    edit(undefined)
+    finishNote()
   }
   useLayoutEffect(() => {
     if (!commitDraft) return
     commitDraft.current = list && !pinning ? commit : null
     return () => { commitDraft.current = null }
   })
-  function note() {
+  function note(fromList = false) {
+    returnToList.current = fromList
     if (!draft)
       edit({
         id: uid(),
@@ -407,7 +414,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
         </button>
         <button
           title="Notas"
-          aria-pressed={list}
+          aria-pressed={list && !draft}
           onClick={() => {
             if (!list && mode === 'measure') change('select')
             show(!list)
@@ -416,7 +423,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
           <NotebookPen />
           Notas · {notes.length}
         </button>
-        <button title="Anotar" onClick={() => note()}>
+        <button title="Anotar" aria-pressed={list && !!draft} onClick={() => note()}>
           <Plus />+ Anotar
         </button>
       </div>
@@ -512,8 +519,12 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
           saveDraft={commit}
           notes={notes}
           draft={draft}
-          edit={edit}
-          create={note}
+          edit={(next) => {
+            if (!next) return finishNote()
+            if (!draft) returnToList.current = true
+            edit(next)
+          }}
+          create={() => note(true)}
           pageIndex={pageIndex}
           files={files}
           close={() => show(false)}
@@ -647,6 +658,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
                       note={note}
                       open={() => {
                         select('')
+                        returnToList.current = false
                         edit(note)
                         show(true)
                       }}
