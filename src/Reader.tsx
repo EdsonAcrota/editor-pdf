@@ -11,7 +11,7 @@ import {
   useNoteExport,
 } from './NotesPanel'
 import { Raster } from './Canvas'
-import { type Doc, type Sheet, save, uid, widthOf } from './model'
+import { api, desktopToken, type Doc, type Sheet, save, uid, widthOf } from './model'
 import { readingOrder } from './structureModel'
 
 type Point = { x: number; y: number; page: number }
@@ -161,6 +161,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
   const [error, warn] = useState('')
   const storage = 'pliego-notes-' + doc.fingerprint
   function read(): Note[] {
+    if (desktopToken) return doc.reading?.notes || []
     try {
       return JSON.parse(localStorage.getItem(storage) || '[]')
     } catch {
@@ -168,6 +169,34 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
     }
   }
   const [notes, setNotes] = useState(read)
+  const writes = useRef(Promise.resolve())
+  useEffect(() => {
+    if (!desktopToken || !active) return
+    let alive = true
+    api('desktop/reading', { key: doc.key })
+      .then((r) => r.json())
+      .then((data) => {
+        if (alive) {
+          doc.reading = data
+          setNotes(data.notes)
+        }
+      })
+      .catch(() => warn('No se pudieron cargar las notas de Windows.'))
+    return () => {
+      alive = false
+    }
+  }, [doc.key, active])
+  useEffect(() => {
+    if (!desktopToken || !active) return
+    const timer = setTimeout(
+      () =>
+        api('desktop/position', { key: doc.key, page: i }).catch(() =>
+          warn('No se pudo guardar la posición.'),
+        ),
+      250,
+    )
+    return () => clearTimeout(timer)
+  }, [doc.key, i, active])
   const pageIndex = (n: Note) => pages.findIndex((p) => pageId(p) === n.page)
   const files = useNoteExport(doc, pages, notes, pageIndex)
   const [points, setPoints] = useState<Point[]>([])
@@ -184,6 +213,16 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
   const length = points.length === 2 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : 0
   function store(next: Note[]) {
     setNotes(next)
+    if (desktopToken) {
+      doc.reading = { page: i, notes: next }
+      writes.current = writes.current
+        .then(async () => {
+          await api('desktop/notes', { key: doc.key, notes: next })
+          warn('')
+        })
+        .catch(() => warn('No se pudo guardar en Windows. Exporta las notas antes de salir.'))
+      return
+    }
     try {
       localStorage.setItem(storage, JSON.stringify(next))
       warn('')
@@ -223,6 +262,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
   }
   useEffect(() => {
     const update = (e: StorageEvent) => {
+      if (desktopToken) return
       if (e.key === storage) setNotes(read())
     }
     window.addEventListener('storage', update)

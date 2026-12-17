@@ -2,8 +2,10 @@ import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 're
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { Reader } from './Reader'
+import { DesktopHome, pick, Recovery, useRecovery } from './DesktopHome'
 import { Pin, PinOff } from 'lucide-react'
 import {
+  History,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -66,6 +68,7 @@ import { Canvas, Thumb } from './Canvas'
 import { Inspector } from './Inspector'
 import {
   api,
+  desktopToken,
   ApiError,
   clamp,
   fresh,
@@ -122,9 +125,13 @@ const message = (err: unknown) =>
 const basename = (name: string) => name.replace(/\.pdf$/i, '')
 type Tab = { id: string; src: Source; name: string; dirty: boolean }
 function Workspace() {
+  const [home, showHome] = useState(!!desktopToken)
+  const startup = useRef(true)
   const [tabs, setTabs] = useState<Tab[]>([])
   const [current, setCurrent] = useState('start')
   function open(sources: Source[]) {
+    startup.current = false
+    showHome(false)
     const next = sources.map((src) => ({
       id: uid(),
       src,
@@ -140,7 +147,7 @@ function Workspace() {
     name: 'Pliego',
     dirty: false,
   }
-  const all = tabs.length ? tabs : [initial]
+  const all = tabs.length || desktopToken ? tabs : [initial]
   function close(tab: Tab) {
     if (tab.dirty && !confirm('¿Cerrar ' + tab.name + ' sin guardar los cambios?')) return
     const next = tabs.filter((t) => t.id !== tab.id)
@@ -149,8 +156,21 @@ function Workspace() {
   }
   return (
     <div className="workspace">
+      {desktopToken && (home || !tabs.length) && (
+        <DesktopHome
+          open={open}
+          start={startup.current}
+          close={tabs.length ? () => showHome(false) : undefined}
+        />
+      )}
       {!!tabs.length && (
         <div className="docTabs">
+          {desktopToken && (
+            <button className="homeTab" onClick={() => showHome(true)}>
+              <History />
+              Inicio
+            </button>
+          )}
           {tabs.map((t) => (
             <div key={t.id}>
               <button aria-pressed={current === t.id} title={t.name} onClick={() => setCurrent(t.id)}>
@@ -168,7 +188,7 @@ function Workspace() {
         <div className="tabBody" key={tab.id} hidden={current !== tab.id}>
           <App
             initial={tab.src}
-            active={current === tab.id}
+            active={!home && current === tab.id}
             open={open}
             report={(name, dirty) => {
               setTabs((prev) =>
@@ -247,6 +267,11 @@ function App({
     [lang, setLang] = useState('spa+eng')
   type Revision = Snapshot & { doc: Doc }
   const sessions = useRef(new Set<string>())
+  const recovery = useRecovery(doc, pages, dirty, initial)
+  function pickDocument() {
+    if (desktopToken) pick(open).catch(fail)
+    else file.current?.click()
+  }
   const workspace = useRef('')
   const source = useRef<Source>('demo'),
     undo = useRef<Revision[]>([]),
@@ -602,6 +627,10 @@ function App({
     source.current = src
     try {
       const next = await openFile(src, password)
+      if (desktopToken) {
+        const reading = await (await api('desktop/reading', { key: next.key })).json()
+        next.reading = reading
+      }
       workspace.current = next.key
       setDoc(next)
       setStudio(false)
@@ -610,11 +639,11 @@ function App({
       setStructure(false)
       setState({
         pages: next.pages,
-        i: 0,
+        i: clamp(next.reading?.page || 0, 0, next.pages.length - 1),
         selected: next.demo ? next.pages[0].blocks.find((o) => o.text === 'Casa del Valle')?.id : undefined,
       })
       setInput('')
-      setDirty(false)
+      setDirty(src instanceof Recovery)
       setZoom('auto')
       setFind(false)
       setMode(
@@ -1003,7 +1032,11 @@ function App({
       if (!e.persisted)
         fetch('/api/close', {
           method: 'POST',
-          headers: { 'X-Pliego': '1', 'Content-Type': 'application/json' },
+          headers: {
+            'X-Pliego': '1',
+            'Content-Type': 'application/json',
+            ...(desktopToken ? { 'X-Pliego-Desktop': desktopToken } : {}),
+          },
           body: JSON.stringify({ keys: [...sessions.current] }),
           keepalive: true,
         }).catch(() => {})
@@ -1099,7 +1132,7 @@ function App({
       }
       if (ctrl && k === 'o') {
         e.preventDefault()
-        file.current?.click()
+        pickDocument()
         return
       }
       if (ctrl && k === 'f') {
@@ -1264,7 +1297,7 @@ function App({
             )}
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 3.6.1</span>
+              <span>Pliego 4.0.0</span>
             </div>
             <i className="separator" />
             {doc.signed ? (
@@ -1274,7 +1307,7 @@ function App({
                   Firmado · Solo lectura
                 </div>
                 <div className="grow" />
-                <button className="outline" title="Abrir PDF" onClick={() => file.current?.click()}>
+                <button className="outline" title="Abrir PDF" onClick={pickDocument}>
                   <FolderOpen />
                   <span>Abrir PDF</span>
                 </button>
@@ -1364,11 +1397,7 @@ function App({
                     </>
                   )}
                 </button>
-                <button
-                  className="outline open"
-                  title="Abrir PDF o proyecto (Ctrl+O)"
-                  onClick={() => file.current?.click()}
-                >
+                <button className="outline open" title="Abrir PDF o proyecto (Ctrl+O)" onClick={pickDocument}>
                   <FolderOpen />
                   <span>Abrir PDF</span>
                 </button>
@@ -1934,6 +1963,11 @@ function App({
                           ? 'Arrastra para mover · Usa los controles para cambiar el tamaño'
                           : 'Haz clic en el texto que quieres editar'}
             </span>
+            {recovery && (
+              <span className="recoveryState" role="status">
+                {recovery}
+              </span>
+            )}
             <div className="local">
               <ShieldCheck />
               Editor local

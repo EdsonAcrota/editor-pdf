@@ -1,9 +1,25 @@
 import { useEffect, useState } from 'react'
 import { Download, ImagePlus, Pencil, Trash2 } from 'lucide-react'
 import { Raster } from './Canvas'
-import { api, save, uid, type Sheet } from './model'
+import { api, desktopToken, save, uid, type Sheet } from './model'
 
 export type StampEntry = { id: string; name: string; png: Blob }
+
+async function windowsLibrary(entry?: StampEntry, remove?: string): Promise<StampEntry[]> {
+  const data = new FormData()
+  if (entry) {
+    data.set('id', entry.id)
+    data.set('name', entry.name)
+    data.set('png', entry.png, 'sello.png')
+  }
+  const items: { id: string; name: string; png: string }[] = await (
+    await api('desktop/library', entry ? data : { remove })
+  ).json()
+  return items.map((item) => ({
+    ...item,
+    png: new Blob([Uint8Array.from(atob(item.png), (c) => c.charCodeAt(0))], { type: 'image/png' }),
+  }))
+}
 
 // Keep the library separate from PDF projects. Each write touches just one stamp.
 function library(change?: (store: IDBObjectStore) => void): Promise<StampEntry[]> {
@@ -77,7 +93,7 @@ export function StampManager({
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     let active = true
-    library()
+    ;(desktopToken ? windowsLibrary() : library())
       .then((items) => {
         if (!active) return
         setEntries(items)
@@ -101,7 +117,9 @@ export function StampManager({
     setBusy(true)
     try {
       const next = await action()
-      const items = await library((store) => (next ? store.put(next) : store.delete(stamp!.id)))
+      const items = desktopToken
+        ? await windowsLibrary(next, next ? undefined : stamp!.id)
+        : await library((store) => (next ? store.put(next) : store.delete(stamp!.id)))
       setEntries(items)
       choose(next || items[0])
     } catch (e) {
@@ -143,7 +161,10 @@ export function StampManager({
           }}
         />
       </label>
-      <small>JPG, PNG o WebP sobre papel blanco. El PNG se guarda solo en este navegador.</small>
+      <small>
+        JPG, PNG o WebP sobre papel blanco. El PNG se guarda{' '}
+        {desktopToken ? 'en tu perfil de Windows.' : 'solo en este navegador.'}
+      </small>
       {error && (
         <div className="error2" role="alert">
           {error}

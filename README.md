@@ -1,4 +1,4 @@
-# Pliego 3.6.1 · Editor de PDF para Windows
+# Pliego 4.0.0 · Editor de PDF para Windows
 
 ### [Abrir Pliego Web en GitHub Pages](https://edsonacrota.github.io/editor-pdf/)
 
@@ -33,6 +33,12 @@ En **Estructura → Formularios → Detectar campos de esta página**, revisa la
 
 ## Cómo abrir Pliego en Windows
 
+Abre `dist/Pliego-4.0.0-x64.msi` para instalar la aplicación en tu perfil. Windows crea accesos en el escritorio y en Inicio. En el Explorador, usa **Abrir con → Pliego** para PDF y proyectos. Para asociar el doble clic, selecciona Pliego como predeterminado en Windows. La instalación conserva tu lector predeterminado.
+
+Pliego usa una ventana de aplicación de Edge o Chrome y un servidor local. **Inicio** reúne los archivos recientes abiertos con el selector de Windows o el Explorador y los borradores recuperables. Las notas, sellos y posiciones de lectura de escritorio se guardan en `%LOCALAPPDATA%\Pliego\Pliego.sqlite3`. Para trasladar datos desde versiones anteriores, importa los JSON de notas y los PNG de sellos desde la versión anterior.
+
+### Ejecutar el servidor de desarrollo
+
 Instala **Python 3.12**, **Node.js 22.12 o posterior** y **Git**. Abre PowerShell y ejecuta:
 
 ```powershell
@@ -55,7 +61,7 @@ Abre el [ejemplo Taller de arquitectura](http://127.0.0.1:5193/?ejemplo=estructu
 
 ### Sellar un documento
 
-1. Pulsa **Sellos → Añadir foto del sello** y elige una foto del sello sobre papel blanco. Pliego elimina el fondo, recorta los márgenes y guarda el PNG transparente en el navegador.
+1. Pulsa **Sellos → Añadir foto del sello** y elige una foto del sello sobre papel blanco. Pliego elimina el fondo, recorta los márgenes y guarda el PNG transparente en la biblioteca local.
 2. Elige las páginas. Por defecto se sella la actual. Escribe `1-3, 5` para seleccionar varias o deja el campo vacío para sellarlas todas.
 3. Ajusta posición, ancho y opacidad en la vista previa. Pulsa **Aplicar al PDF** o **Descargar copia**.
 
@@ -112,11 +118,12 @@ Abre **Asistente IA → Configurar IA**. Con Ollama abierto, selecciona uno de l
 
 ## Compilar el ejecutable
 
-Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.6.1.exe`.
+Para crear el MSI utiliza Python 3.12 x64 con msilib. Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 4.0.0.exe`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
 .\.venv\Scripts\python.exe build.py
+.\.venv\Scripts\python.exe installer.py
 ```
 
 El [manual completo](docs/MANUAL.md) cubre atajos, columnas, pruebas y configuración. También puedes consultar la [investigación técnica](INVESTIGACION.md) y los [créditos de las imágenes](assets/fotos/CREDITOS.md).

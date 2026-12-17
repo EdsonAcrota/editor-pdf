@@ -34,12 +34,14 @@ import forms_pdf
 import tables_pdf
 import embedded
 import conversions
+from desktop import Desktop
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder=None)
 app.config.update(MAX_CONTENT_LENGTH=180 * 1024**2, TRUSTED_HOSTS=["127.0.0.1", "localhost"])
 LOCK = threading.RLock()
 last_seen = time.monotonic()
+desktop = None
 
 
 @dataclass
@@ -53,6 +55,8 @@ class Document:
     seen: float = field(default_factory=time.monotonic)
     signed: bool = False
     can_edit: bool = True
+    protected: bool = False
+    fingerprint: str = ""
 
     def open(self):
         doc = fitz.open(stream=self.data, filetype="pdf")
@@ -77,6 +81,8 @@ documents: dict[str, Document] = {}
 def guard():
     global last_seen
     if request.path.startswith("/api/"):
+        if desktop and not secrets.compare_digest(request.headers.get("X-Pliego-Desktop", ""), desktop.token):
+            abort(403, "Abre el documento desde la ventana de Pliego.")
         if (request.headers.get("X-Pliego") != "1" or
                 request.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none") or
                 request.headers.get("Origin", request.host_url[:-1]) != request.host_url[:-1]):
@@ -154,6 +160,13 @@ def load():
         return jsonify(register_pdf(data, name, request.form.get("password", "")))
 
 
+@app.post("/api/desktop/<action>")
+def desktop_action(action):
+    if desktop is None:
+        abort(404)
+    return desktop.handle(action, lookup)
+
+
 def register_pdf(data, name, password):
     """Index a complete revision before switching the editor to it. Caller holds LOCK."""
     if b"%PDF-" not in data[:1024]:
@@ -163,6 +176,8 @@ def register_pdf(data, name, password):
         if len(doc) < 1:
             abort(422, "El documento no contiene páginas.")
         protected = doc.xref_get_key(-1, "Encrypt")[0] != "null"
+        session.protected = protected
+        session.fingerprint = hashlib.sha256(data).hexdigest()
         session.signed = pdf_tools._signed(doc, data)
         for page in doc:
             if page.rect.is_empty or page.rect.is_infinite:
@@ -183,7 +198,7 @@ def register_pdf(data, name, password):
     documents[key] = session
     return dict(key=key, name=name, pages=session.pages, fonts=motor.FONT_FAMILIES,
                 signed=session.signed, canEdit=session.can_edit,
-                protected=protected, bytes=len(data), fingerprint=hashlib.sha256(data).hexdigest())
+                protected=protected, bytes=len(data), fingerprint=session.fingerprint)
 
 
 def translation_chunks(text, limit=1100):
@@ -633,11 +648,18 @@ def generate():
 
 
 def main():
+    global desktop
     from waitress import create_server
     parser = argparse.ArgumentParser(description="Pliego · Editor de PDF local")
-    parser.add_argument("--port", type=int, default=5193 if getattr(sys, "frozen", False) else 5186)
+    parser.add_argument("--port", type=int)
+    parser.add_argument("files", nargs="*")
+    parser.add_argument("--desktop", action="store_true")
     parser.add_argument("--server", action="store_true", help="Solo servidor para desarrollo")
     args = parser.parse_args()
+    if args.desktop or (getattr(sys, "frozen", False) and not args.server):
+        desktop = Desktop(Path(os.environ["LOCALAPPDATA"]) / "Pliego", args.files)
+    if args.port is None:
+        args.port = 0 if desktop else 5186
     try:
         server = create_server(app, host="127.0.0.1", port=args.port, threads=4)
     except OSError:
@@ -651,10 +673,13 @@ def main():
                 time.sleep(15)
                 with LOCK:
                     # Allow suspended tabs to resume after the PC wakes up.
-                    if time.monotonic() - last_seen > (43200 if documents else 90):
+                    if time.monotonic() - last_seen > (43200 if documents else 120):
                         os._exit(0)
         threading.Thread(target=monitor, daemon=True).start()
-        webbrowser.open(url + "?ejemplo=estructura")
+        if desktop:
+            desktop.launch(url)
+        else:
+            webbrowser.open(url + "?ejemplo=estructura")
     elif sys.stdout:
         print(url, flush=True)
     server.run()

@@ -1,6 +1,14 @@
-# Pliego 3.6.1 · Editor de PDF para Windows
+# Pliego 4.0.0 · Editor de PDF para Windows
 
-Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.6.1.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 4.0.0.exe` con doble clic. La aplicación instala una ventana independiente mediante Edge o Chrome en modo aplicación. Si ambos faltan, abre el navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+
+## Inicio y recuperación en Windows
+
+El instalador MSI registra Pliego en **Abrir con**, sin cambiar tu lector predeterminado. Desde **Inicio** abre un PDF, retoma un archivo reciente o crea uno nuevo. Se recuerdan hasta 16 rutas locales elegidas en el Explorador o el selector de Windows. Quitar una entrada del historial conserva el archivo. Los archivos arrastrados a la ventana no proporcionan una ruta para reabrirlos.
+
+La aplicación guarda en `%LOCALAPPDATA%\Pliego\Pliego.sqlite3` las notas, los sellos, las posiciones, el historial y los borradores. Estos datos son locales y no están cifrados por Pliego. La desinstalación desde Configuración de Windows conserva esa carpeta. Un borrador puede contener el documento original completo. Elimina los que ya no necesites desde **Inicio → Recuperar cambios**.
+
+Tras una pausa de 1,4 segundos al editar, espera a ver **Borrador local guardado**. Si la sesión se interrumpe, abre **Inicio → Recuperar cambios** y elige el documento. El borrador no sustituye la exportación del PDF o del proyecto. Los documentos firmados o cifrados se excluyen de la recuperación automática.
 
 ## Trabajar en el mismo PDF
 
@@ -122,7 +130,7 @@ La regla de la barra derecha abre una paleta flotante. Arrástrala por el títul
 
 Pulsa **+ Anotar** para comentar la página o una selección. Elige un color y pulsa **Guardar nota** o **Ctrl + Enter**. Arrastra la cabecera para mover la tarjeta o minimízala mientras lees. En **Notas** puedes buscar por texto, cita, color o página, editar y eliminar. Pulsa el número de página para volver a ella.
 
-El guardado local se asocia al contenido exacto del PDF, al perfil del navegador y al puerto. Renombrar el archivo conserva esa asociación. Una copia modificada se considera otro documento. Las notas y los fragmentos se almacenan sin cifrar en el navegador y no se incrustan en el PDF. Usa **Exportar JSON** e **Importar JSON** para trasladar las notas entre perfiles o puertos.
+Las notas se asocian al contenido exacto del PDF y al perfil de Windows en escritorio. En la versión web dependen del navegador y del sitio. Renombrar el archivo conserva esa asociación. Una copia modificada se considera otro documento. Las notas y los fragmentos se almacenan sin cifrar en el equipo y no se incrustan en el PDF. Usa **Exportar JSON** e **Importar JSON** para trasladar las notas entre perfiles o puertos.
 
 ### Anclar una nota
 
@@ -170,9 +178,9 @@ Las flechas desplazan el sello 1 mm por pulsación. Para afinar la ubicación, e
 
 En **Sellos**, pulsa **Añadir foto del sello**. Usa una foto JPG, PNG o WebP de hasta 20 MB y 36 megapíxeles. Fotografía solo el sello sobre papel blanco, de frente y con luz uniforme. Las sombras fuertes y otros trazos pueden quedar en el resultado.
 
-El administrador elimina el blanco y guarda un PNG transparente en el navegador. Elige el sello por nombre y comprueba el resultado sobre la página. La vista previa muestra la primera página del intervalo o la actual si el campo está vacío. Puedes elegir nueve posiciones, cambiar el ancho y regular la opacidad. Después de aplicar el sello, puedes moverlo como una imagen.
+El administrador elimina el blanco y guarda un PNG transparente en la biblioteca local. Elige el sello por nombre y comprueba el resultado sobre la página. La vista previa muestra la primera página del intervalo o la actual si el campo está vacío. Puedes elegir nueve posiciones, cambiar el ancho y regular la opacidad. Después de aplicar el sello, puedes moverlo como una imagen.
 
-La biblioteca pertenece al perfil del navegador y a la dirección local del editor, incluido el puerto. Descarga los PNG antes de borrar los datos del sitio o cambiar de navegador. Eliminar un sello de la biblioteca deja intactos los documentos ya sellados. Un sello gráfico no acredita una firma digital.
+La biblioteca de Windows es independiente de la biblioteca web y de las versiones anteriores. Para trasladar un sello, descarga su PNG desde la versión anterior e impórtalo con **Añadir foto del sello**. Descarga los PNG antes de borrar los datos del sitio o cambiar de navegador. Eliminar un sello de la biblioteca deja intactos los documentos ya sellados. Un sello gráfico no acredita una firma digital.
 
 ![Vista previa del sello sobre una página](../capturas/Sellos.png)
 
@@ -208,7 +216,7 @@ El ajuste automático distingue entre papel y fotografía. Si hay dificultades p
 | Ctrl+Mayús+S | Descarga un proyecto .pliego con el PDF base actual y los cambios. Se abre desde **Abrir PDF**. |
 | Ctrl+O | Abre un PDF o proyecto. El programa avisa si hay cambios sin guardar. |
 
-Guarda antes de cerrar la pestaña. La sesión de edición se mantiene en memoria y no hay guardado automático. Los proyectos pueden contener el texto y las imágenes previas a la edición, aunque los hayas borrado. El historial de deshacer solo está disponible en la sesión abierta. No compartas un proyecto si solo quieres entregar el resultado final. Para los PDF cifrados, usa **Exportar PDF**. Se mantiene la protección y se desactiva el formato de proyecto sin cifrar. Los documentos con firmas digitales detectadas requieren una copia sin firmar.
+Guarda antes de cerrar la pestaña. El borrador de Windows permite recuperar cambios pero no actualiza el archivo original. Los proyectos pueden contener el texto y las imágenes previas a la edición, aunque los hayas borrado. El historial de deshacer solo está disponible en la sesión abierta. No compartas un proyecto si solo quieres entregar el resultado final. Para los PDF cifrados, usa **Exportar PDF**. Se mantiene la protección y se desactiva el formato de proyecto sin cifrar. Los documentos con firmas digitales detectadas requieren una copia sin firmar.
 
 ## Atajos
 
@@ -266,7 +274,7 @@ node tests/asistente.mjs
 
 La prueba del asistente usa Ollama con `qwen3.5:2b`, un modelo local de búsqueda y una entrada de Ollama Cloud. Las solicitudes externas se bloquean durante esta prueba. Para una verificación independiente de cuatro copias exportadas y del taller de arquitectura, ejecuta `python tests/verificar.py --taller` con pypdf y Poppler disponibles. Los archivos de prueba y las capturas se generan en `tmp/qa-*`.
 
-Para reconstruir el ejecutable, cierra las instancias de Pliego 3.6.1, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
+Para reconstruir el ejecutable, cierra las instancias de Pliego 4.0.0, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
 
 ## Referencias
 

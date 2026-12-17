@@ -16,7 +16,7 @@ with fitz.open("src/mark.svg") as mark:
 
 subprocess.run([
     sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--onefile",
-    "--name", "Pliego 3.6.1", "--icon", str(icon), "--specpath", "build",
+    "--name", "Pliego 4.0.0", "--icon", str(icon), "--specpath", "build",
     "--collect-submodules", "fontTools.ttLib.tables",
     "--add-data", f"{root / 'web'};web",
     "--add-data", f"{root / 'assets' / 'demo.pdf'};assets",

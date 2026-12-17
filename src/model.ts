@@ -63,6 +63,7 @@ export type Sheet = {
   order?: string[]
 }
 export type Doc = {
+  reading?: { page: number; notes: import('./NotesPanel').Note[] }
   fingerprint: string
   name: string
   key: string
@@ -267,6 +268,15 @@ export class ApiError extends Error {
     super(message)
   }
 }
+export const desktopToken = (() => {
+  if (import.meta.env.MODE === 'pages') return ''
+  const token = new URLSearchParams(location.hash.slice(1)).get('desktop')
+  if (token) {
+    sessionStorage.setItem('pliego-session', token)
+    history.replaceState(null, '', location.pathname + location.search)
+  }
+  return sessionStorage.getItem('pliego-session') || ''
+})()
 export async function api(path: string, payload: object, signal?: AbortSignal) {
   if (import.meta.env.MODE === 'pages') {
     return (await import('./browserPdf')).browserRequest(path, payload, signal)
@@ -274,7 +284,11 @@ export async function api(path: string, payload: object, signal?: AbortSignal) {
   const multi = payload instanceof FormData
   const res = await fetch('/api/' + path, {
     method: 'POST',
-    headers: multi ? { 'X-Pliego': '1' } : { 'X-Pliego': '1', 'Content-Type': 'application/json' },
+    headers: {
+      'X-Pliego': '1',
+      ...(multi ? {} : { 'Content-Type': 'application/json' }),
+      ...(desktopToken ? { 'X-Pliego-Desktop': desktopToken } : {}),
+    },
     body: multi ? payload : JSON.stringify(payload),
     signal,
   })
