@@ -104,7 +104,7 @@ function VisiblePage({
     >
       {visible && (
         <>
-          <Raster p={p} session={session} scale={scale} preview />
+          <Raster p={p} session={session} scale={scale} preview reading />
           {selectable &&
             blocks.map((b) => {
               const lines = b.lines?.length ? b.lines : b.text.split('\n')
@@ -192,9 +192,10 @@ type Props = {
   scaleFor: (p: Sheet) => number
   go: (n: number) => void
   track: (n: number) => void
+  commitDraft?: RefObject<(() => void) | null>
   active: boolean
 }
-export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: Props) {
+export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, commitDraft }: Props) {
   const [mode, modeSet] = useState<'select' | 'hand' | 'measure'>('select')
   const [selection, select] = useState('')
   const [anchor, place] = useState<DOMRect>()
@@ -227,14 +228,14 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
     }
   }
   const [notes, setNotes] = useState(read)
-  const writes = useRef(Promise.resolve())
   useEffect(() => {
     if (!desktopToken || !active) return
     let alive = true
-    api('desktop/reading', { key: doc.key })
+    const pending = doc.noteWrite
+    Promise.resolve(pending).then(() => api('desktop/reading', { key: doc.key }))
       .then((r) => r.json())
       .then((data) => {
-        if (alive) {
+        if (alive && pending === doc.noteWrite) {
           doc.reading = data
           setNotes(data.notes)
         }
@@ -273,12 +274,12 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
     setNotes(next)
     if (desktopToken) {
       doc.reading = { page: i, notes: next }
-      writes.current = writes.current
+      doc.noteWrite = Promise.resolve(doc.noteWrite).catch(() => {})
         .then(async () => {
-          await api('desktop/notes', { key: doc.key, notes: next })
-          warn('')
+          const result = await (await api('desktop/notes', { key: doc.key, notes: next })).json()
+          warn(result.warning || '')
         })
-        .catch(() => warn('No se pudo guardar en Windows. Exporta las notas antes de salir.'))
+      doc.noteWrite.catch(() => warn('No se pudo guardar en Windows. Exporta las notas antes de salir.'))
       return
     }
     try {
@@ -288,6 +289,17 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
       warn('No se pudo guardar localmente. Exporta las notas antes de salir.')
     }
   }
+  function commit() {
+    if (!draft?.text.trim()) return
+    const next = { ...draft, text: draft.text.trim() }
+    store(notes.some(n => n.id === next.id) ? notes.map(n => n.id === next.id ? next : n) : [...notes, next])
+    edit(undefined)
+  }
+  useLayoutEffect(() => {
+    if (!commitDraft) return
+    commitDraft.current = list && !pinning ? commit : null
+    return () => { commitDraft.current = null }
+  })
   function note() {
     if (!draft)
       edit({
@@ -496,6 +508,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
       )}
       {list && !pinning && (
         <NotesPanel
+          saveDraft={commit}
           notes={notes}
           draft={draft}
           edit={edit}

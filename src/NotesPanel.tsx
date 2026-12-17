@@ -220,6 +220,7 @@ export function useNoteExport(doc: Doc, pages: Sheet[], notes: Note[], index: In
 }
 
 type Props = {
+  saveDraft: () => void
   notes: Note[]
   draft?: Note
   edit: (n?: Note) => void
@@ -234,6 +235,7 @@ type Props = {
   files: ReturnType<typeof useNoteExport>
 }
 export function NotesPanel({
+  saveDraft,
   notes,
   draft,
   edit,
@@ -262,10 +264,7 @@ export function NotesPanel({
     )
     .reverse()
   function commit() {
-    if (!draft?.text.trim()) return
-    const next = { ...draft, text: draft.text.trim() }
-    store(editing ? notes.map((n) => (n.id === next.id ? next : n)) : [...notes, next])
-    edit()
+    saveDraft()
     search('')
     remove('')
   }

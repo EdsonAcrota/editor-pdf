@@ -19,7 +19,7 @@ async function resolveFiles(rows: Entry[]) {
   return Promise.all(
     rows.map(async (item) => {
       const blob = await (await api('desktop/file', { id: item.id })).blob()
-      return new File([blob], item.name)
+      return Object.assign(new File([blob], item.name), { recent: item.id })
     }),
   )
 }

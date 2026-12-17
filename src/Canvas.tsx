@@ -15,6 +15,7 @@ export function Raster({
   scale,
   active,
   preview = false,
+  reading = false,
   thumb = false,
   onPaint,
 }: {
@@ -23,6 +24,7 @@ export function Raster({
   scale: number
   active?: string
   preview?: boolean
+  reading?: boolean
   thumb?: boolean
   onPaint?: (ids: string[]) => void
 }) {
@@ -47,6 +49,7 @@ export function Raster({
           key: session,
           page: spec(p, active, drawing),
           preview: drawing,
+          reading,
           scale: Math.max(0.001, Math.min(10, round(scale * (thumb ? 2 : Math.max(1.7, devicePixelRatio))))),
         })
       : ''

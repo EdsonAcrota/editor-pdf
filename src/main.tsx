@@ -753,6 +753,34 @@ function App({
       setBusy('')
     }
   }
+  const commitDraft = useRef<(() => void) | null>(null)
+  async function saveDesktop(asCopy = false) {
+    if (!doc || busy) return
+    setMenu('')
+    if (doc.signed && !confirm('Se guardará una copia con notas sin firma digital y con los formularios fijos. El original firmado quedará intacto. ¿Continuar?')) return
+    if (doc.protected && !confirm('El PDF conservará su cifrado. El archivo .notas.md contendrá las citas y notas sin cifrar. ¿Continuar?')) return
+    setEditing(false)
+    setBusy('Guardando PDF y notas…')
+    try {
+      commitDraft.current?.()
+      await doc.noteWrite
+      const saved = await (await api('desktop/save', {
+        key: doc.key, asCopy, confirmed: !!doc.signed, plainNotes: !!doc.protected, page: i,
+        pages: pages.map(p => ({ ...spec(p), uid: p.uid })),
+      })).json()
+      if (saved.cancelled) return
+      if (!doc.signed) {
+        setDoc({ ...doc, name: saved.name, fingerprint: saved.fingerprint })
+        setDirty(false)
+      }
+      notify('Guardado · ' + saved.name + (saved.count && !saved.warning ? ' y .notas.md' : ''))
+      if (saved.warning) fail(new Error('PDF guardado. ' + saved.warning))
+    } catch (e) {
+      fail(e)
+    } finally {
+      setBusy('')
+    }
+  }
   async function download(asProject = false, confirmed = false) {
     if (!doc) return
     if (doc.signed) return signedFile(false)
@@ -1103,7 +1131,13 @@ function App({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!active || tools || structure) return
-      if ((e.target as HTMLElement).closest?.('.notesPanel')) return
+      if ((e.target as HTMLElement).closest?.('.notesPanel')) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && desktopToken) {
+          e.preventDefault()
+          saveDesktop(e.shiftKey)
+        }
+        return
+      }
       if (modal) {
         if (e.key === 'Escape') setModal(undefined)
         return
@@ -1127,7 +1161,8 @@ function App({
       }
       if (ctrl && k === 's') {
         e.preventDefault()
-        download(e.shiftKey)
+        if (desktopToken) saveDesktop(e.shiftKey)
+        else download(e.shiftKey)
         return
       }
       if (ctrl && k === 'o') {
@@ -1297,7 +1332,7 @@ function App({
             )}
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 4.0.1</span>
+              <span>Pliego 4.1.0</span>
             </div>
             <i className="separator" />
             {doc.signed ? (
@@ -1311,6 +1346,9 @@ function App({
                   <FolderOpen />
                   <span>Abrir PDF</span>
                 </button>
+                {desktopToken && <button title="Guardar copia con notas sin firma" onClick={() => saveDesktop(true)}>
+                  <Save /><span>Guardar copia con notas</span>
+                </button>}
                 <button title="Descargar original" onClick={() => signedFile(false)}>
                   <Download />
                   <span>Descargar original</span>
@@ -1402,10 +1440,12 @@ function App({
                   <span>Abrir PDF</span>
                 </button>
                 <div className="popover export">
-                  <button className="primary" title="Exportar PDF (Ctrl+S)" onClick={() => download()}>
+                  {desktopToken ? <button className="primary" title="Guardar cambios y notas en el PDF (Ctrl+S)" onClick={() => saveDesktop()}>
+                    <Save /><span>Guardar cambios</span>
+                  </button> : <button className="primary" title="Exportar PDF (Ctrl+S)" onClick={() => download()}>
                     <Download />
                     <span>Exportar PDF</span>
-                  </button>
+                  </button>}
                   <button
                     className="primary"
                     title="Otras opciones de guardado"
@@ -1415,10 +1455,13 @@ function App({
                   </button>
                   {menu === 'save' && (
                     <div className="menu end">
-                      <button onClick={() => download()}>
+                      {desktopToken && <button title="Ctrl+Mayús+S" onClick={() => saveDesktop(true)}>
+                        <Save />Guardar como…
+                      </button>}
+                      {!desktopToken && <button onClick={() => download()}>
                         <FileDown />
                         Descargar PDF
-                      </button>
+                      </button>}
                       <hr />
                       <button onClick={() => chooseFormat('png')}>
                         <ImageIcon />
@@ -1805,6 +1848,7 @@ function App({
               )}
               {mode === 'read' ? (
                 <Reader
+                  commitDraft={commitDraft}
                   key={doc.key}
                   active={active}
                   pages={pages}
@@ -2092,8 +2136,8 @@ function App({
                 <div className="shortcuts">
                   {[
                     'Abrir · Ctrl+O',
-                    'Exportar · Ctrl+S',
-                    'Guardar proyecto · Ctrl+Mayús+S',
+                    desktopToken ? 'Guardar cambios · Ctrl+S' : 'Exportar · Ctrl+S',
+                    desktopToken ? 'Guardar como · Ctrl+Mayús+S' : 'Guardar proyecto · Ctrl+Mayús+S',
                     'Buscar · Ctrl+F',
                     'Deshacer · Ctrl+Z',
                     'Rehacer · Ctrl+Y',

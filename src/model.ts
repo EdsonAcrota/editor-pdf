@@ -63,6 +63,7 @@ export type Sheet = {
   order?: string[]
 }
 export type Doc = {
+  noteWrite?: Promise<void>
   reading?: { page: number; notes: import('./NotesPanel').Note[] }
   fingerprint: string
   name: string
@@ -372,7 +373,10 @@ export async function openFile(source: Source, password = ''): Promise<Doc> {
     restore = JSON.parse(await source.slice(start, start + len).text())
     if (!restore?.pages?.length || typeof restore.name !== 'string') throw Error('Proyecto incompleto.')
     data.set('file', source.slice(start + len), restore.name)
-  } else data.set('file', source)
+  } else {
+    data.set('file', source)
+    if ('recent' in source && typeof source.recent === 'string') data.set('recent', source.recent)
+  }
   if (password) data.set('password', password)
   const doc: Doc = await (await api('open', data)).json()
   doc.demo = source === 'demo'

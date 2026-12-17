@@ -25,6 +25,7 @@ import ocr_local
 import ai_engine
 import semantic
 import pdf_tools
+import pdf_notes
 import stamps
 import page_tools
 import hashlib
@@ -57,6 +58,11 @@ class Document:
     can_edit: bool = True
     protected: bool = False
     fingerprint: str = ""
+    path: Path | None = None
+    saved_fp: str = ""
+    order: list = field(default_factory=list)
+    embedded_notes: list = field(default_factory=list)
+    allow_plain_notes: bool = False
 
     def open(self):
         doc = fitz.open(stream=self.data, filetype="pdf")
@@ -157,14 +163,25 @@ def load():
             source = request.files["file"]
             name = Path(source.filename or "Documento.pdf").name
             data = source.read()
-        return jsonify(register_pdf(data, name, request.form.get("password", "")))
+        result = register_pdf(data, name, request.form.get("password", ""))
+        if desktop and request.form.get("recent"):
+            desktop.bind(lookup(result["key"]), request.form["recent"])
+        return jsonify(result)
 
 
 @app.post("/api/desktop/<action>")
 def desktop_action(action):
     if desktop is None:
         abort(404)
-    return desktop.handle(action, lookup)
+    return desktop.handle(action, lookup, build_saved_pdf, LOCK)
+
+
+def build_saved_pdf(session, req):
+    if session.signed:
+        if req.get("confirmed") is not True:
+            abort(403, "Confirma la copia sin firma.")
+        return unsigned_bytes(session)
+    return export_pdf(session, req["pages"])
 
 
 def register_pdf(data, name, password):
@@ -183,6 +200,8 @@ def register_pdf(data, name, password):
             if page.rect.is_empty or page.rect.is_infinite:
                 abort(422, "Se encontró una página con dimensiones inválidas.")
             items = motor.extract(page)
+            if desktop:
+                session.embedded_notes.extend(n for _, n in pdf_notes.owned(page))
             # Resources may be shared with a duplicate page. Only count images
             # actually drawn here, including inline images with no resource ID.
             images = embedded.placements(page)
@@ -290,6 +309,10 @@ def editable_copy():
     session = lookup(request.json["key"])
     if not session.signed or request.json.get("confirmed") is not True:
         abort(422, "Confirma la creación de una copia sin firma.")
+    return Response(unsigned_bytes(session), mimetype="application/pdf")
+
+
+def unsigned_bytes(session):
     # Open an independent document from immutable bytes. Never update the source session.
     with LOCK, session.open() as doc:
         if not session.can_edit:
@@ -308,7 +331,7 @@ def editable_copy():
                 abort(422, "No se pudo comprobar la copia protegida.")
             if pdf_tools._signed(copy, data):
                 abort(422, "No se pudo generar una copia sin firma. El original sigue intacto.")
-    return Response(data, mimetype="application/pdf")
+    return data
 
 
 def require_editable(session):
@@ -490,6 +513,8 @@ def render():
                 paint(page, session, spec, req.get("preview", False))
             scale = min(num(req["scale"], .001, 12), 6400 / max(page.rect.width, page.rect.height),
                         math.sqrt(16_000_000 / page.rect.get_area()))
+            if desktop and session.embedded_notes and req.get("reading"):
+                pdf_notes.clear(page)
             pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
             return Response(pixmap.tobytes("png"), mimetype="image/png")
 

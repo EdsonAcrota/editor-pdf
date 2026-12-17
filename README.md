@@ -1,4 +1,4 @@
-# Pliego 4.0.1 · Editor de PDF para Windows
+# Pliego 4.1.0 · Editor de PDF para Windows
 
 En lectura, Pliego reúne los fragmentos de una palabra cuando el PDF cambia de fuente dentro de ella. Esto permite seleccionar, traducir y anotar palabras con ligaduras como «fi» sin modificar el texto original. La prueba de regresión se ejecuta con `node tests/seleccion.mjs` tras compilar la interfaz.
 
@@ -24,6 +24,7 @@ Este fork de [Pliego](https://github.com/jceronch1/editor-pdf) incorpora un admi
 - Haz doble clic en una palabra inglesa o selecciona una frase o un párrafo. La traducción aparece en el margen derecho o, en ventanas estrechas, debajo del visor. Puedes seguir leyendo sin cerrar la tarjeta. Los altavoces reproducen el original o la traducción.
 - El diccionario [FreeDict + WikDict](public/assets/eng-es.txt) funciona en el equipo. Si no hay una entrada local, Pliego envía solo el texto seleccionado a Google Translate. Para leer documentos confidenciales, desactiva la traducción automática con el icono de idiomas antes de seleccionar texto.
 - Abre **Herramientas** arriba a la derecha para acceder a edición, páginas, marcas y opciones del documento. En lectura, la barra vertical mantiene a mano la selección, el desplazamiento, la traducción, la medición y las notas.
+- En Windows, **Guardar cambios** (Ctrl+S) incorpora los comentarios y resaltados al PDF. **Guardar como** (Ctrl+Mayús+S) crea una copia. Al guardar una nota se actualiza `nombre.notas.md` junto al PDF abierto desde el Explorador o el selector de Windows. Los PDF firmados se guardan en una copia sin firma.
 - **Notas** abre una tarjeta flotante con búsqueda, colores y citas. Usa **Markdown** para descargar un archivo `*.notas.md` que tu IA pueda leer junto al PDF. **Vincular .md** mantiene ese archivo al día durante la lectura en navegadores compatibles. **Exportar JSON** crea una copia que puedes importar en Pliego.
 - **Medir** abre una paleta flotante. Arrástrala por el título para despejar el plano. Marca dos puntos, escribe la distancia real, elige la unidad y pulsa **Fijar escala**. Marca otros dos puntos para medir.
 
@@ -35,7 +36,7 @@ En **Estructura → Formularios → Detectar campos de esta página**, revisa la
 
 ## Cómo abrir Pliego en Windows
 
-Abre `dist/Pliego-4.0.1-x64.msi` para instalar la aplicación en tu perfil. Windows crea accesos en el escritorio y en Inicio. En el Explorador, usa **Abrir con → Pliego** para PDF y proyectos. Para asociar el doble clic, selecciona Pliego como predeterminado en Windows. La instalación conserva tu lector predeterminado.
+Abre `dist/Pliego-4.1.0-x64.msi` para instalar la aplicación en tu perfil. Windows crea accesos en el escritorio y en Inicio. En el Explorador, usa **Abrir con → Pliego** para PDF y proyectos. Para asociar el doble clic, selecciona Pliego como predeterminado en Windows. La instalación conserva tu lector predeterminado.
 
 Pliego usa una ventana de aplicación de Edge o Chrome y un servidor local. **Inicio** reúne los archivos recientes abiertos con el selector de Windows o el Explorador y los borradores recuperables. Las notas, sellos y posiciones de lectura de escritorio se guardan en `%LOCALAPPDATA%\Pliego\Pliego.sqlite3`. Para trasladar datos desde versiones anteriores, importa los JSON de notas y los PNG de sellos desde la versión anterior.
 
@@ -59,7 +60,7 @@ Abre el [ejemplo Taller de arquitectura](http://127.0.0.1:5193/?ejemplo=estructu
 
 1. Pulsa **Abrir PDF** o arrastra el archivo a la ventana.
 2. Haz clic en el texto que quieres cambiar. Usa **Propiedades** para ajustar la fuente, el tamaño o el color. Pulsa **Añadir texto** para insertar un cuadro nuevo.
-3. Pulsa **Vista previa** para revisar la página y **Exportar PDF** para guardar una copia con los cambios. Si vas a seguir editando después, guarda un **proyecto editable** desde el menú de exportación.
+3. Pulsa **Vista previa** para revisar la página y **Guardar como** para guardar una copia con los cambios. Si vas a seguir editando después, guarda un **proyecto editable** desde el menú de exportación.
 
 ### Sellar un documento
 
@@ -77,7 +78,7 @@ Haz clic en una imagen incrustada y arrástrala para moverla. Usa las esquinas p
 
 ### Exportar a Word, Excel, PNG, JPG o TXT
 
-Abre la flecha junto a **Exportar PDF** y elige el formato. **Todo el documento** está seleccionado de forma predeterminada. También puedes elegir **Página actual** o **Páginas específicas** y escribir un intervalo como `1-3, 5`.
+Abre la flecha junto a **Guardar cambios** y elige el formato. **Todo el documento** está seleccionado de forma predeterminada. También puedes elegir **Página actual** o **Páginas específicas** y escribir un intervalo como `1-3, 5`.
 
 | Formato | Resultado |
 | --- | --- |
@@ -120,7 +121,7 @@ Abre **Asistente IA → Configurar IA**. Con Ollama abierto, selecciona uno de l
 
 ## Compilar el ejecutable
 
-Para crear el MSI utiliza Python 3.12 x64 con msilib. Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 4.0.1.exe`.
+Para crear el MSI utiliza Python 3.12 x64 con msilib. Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 4.1.0.exe`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3

@@ -1,6 +1,6 @@
-# Pliego 4.0.1 · Editor de PDF para Windows
+# Pliego 4.1.0 · Editor de PDF para Windows
 
-Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 4.0.1.exe` con doble clic. La aplicación instala una ventana independiente mediante Edge o Chrome en modo aplicación. Si ambos faltan, abre el navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 4.1.0.exe` con doble clic. La aplicación instala una ventana independiente mediante Edge o Chrome en modo aplicación. Si ambos faltan, abre el navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
 
 ## Inicio y recuperación en Windows
 
@@ -14,13 +14,13 @@ Tras una pausa de 1,4 segundos al editar, espera a ver **Borrador local guardado
 
 ### PDF con firma digital
 
-Si aparece **Firmado · Solo lectura**, puedes navegar, usar el zoom, traducir texto seleccionable, medir y tomar notas externas. Las firmas que tienen una representación visible se muestran en la página. La detección de una firma no verifica su autenticidad, la confianza en el certificado ni la vigencia. **Descargar original** o **Ctrl + S** recupera los mismos bytes que abriste.
+Si aparece **Firmado · Solo lectura**, puedes navegar, usar el zoom, traducir texto seleccionable, medir y tomar notas externas. Las firmas que tienen una representación visible se muestran en la página. La detección de una firma no verifica su autenticidad, la confianza en el certificado ni la vigencia. **Descargar original** recupera los mismos bytes que abriste. **Ctrl + S** permite guardar una copia anotada sin firma y con formularios fijos.
 
 Para editar, pulsa **Editar una copia** y confirma **Crear copia sin firma**. Se abre otra pestaña con el sufijo «copia sin firma». La copia pierde las firmas digitales, retira sus campos y convierte los demás campos de formulario en contenido fijo. No uses esa copia como original firmado. Si se requiere permiso de propietario, vuelve a abrir el documento con esa contraseña. Las notas del original se conservan por separado.
 
 Mantén **Ctrl** y gira la rueda sobre la hoja para acercar o alejar solo el PDF. La rueda sin Ctrl desplaza el documento. **Ctrl+0** restaura el ajuste automático del PDF.
 
-La barra de herramientas aparece bajo las opciones de edición. Pulsa **Herramientas** para ocultarla o mostrarla. Selecciona una acción y pulsa **Aplicar al PDF**. Por ejemplo, gira la página 2, añade una marca de agua y numera las páginas. Podrás seguir editando sin descargar ni volver a abrir el documento entre pasos. **Ctrl+Z** deshace una operación y **Ctrl+Y** la recupera. Al terminar pulsa **Exportar PDF** para guardar el resultado en el disco. El archivo original permanece intacto.
+La barra de herramientas aparece bajo las opciones de edición. Pulsa **Herramientas** para ocultarla o mostrarla. Selecciona una acción y pulsa **Aplicar al PDF**. Por ejemplo, gira la página 2, añade una marca de agua y numera las páginas. Podrás seguir editando sin descargar ni volver a abrir el documento entre pasos. **Ctrl+Z** deshace una operación y **Ctrl+Y** la recupera. Usa **Guardar cambios** para actualizar el PDF o **Guardar como** para conservar el original.
 
 ![Barra de herramientas](../capturas/Herramientas.png)
 
@@ -29,7 +29,7 @@ La barra de herramientas aparece bajo las opciones de edición. Pulsa **Herramie
 1. Abre un PDF y haz clic en una foto o un logotipo. Si queda detrás del texto, pulsa **Esc** y elige la imagen en **Propiedades**.
 2. Arrastra la imagen para moverla. Tira de una esquina para cambiar su tamaño proporcionalmente. Mantén pulsada **Mayús** para modificar el ancho y el alto por separado. En **Posición y tamaño** puedes introducir medidas en puntos.
 3. Para quitar la imagen, pulsa **Supr** o **Eliminar imagen**. **Ctrl+Z** deshace el cambio. **Restaurar imagen original** recupera la posición y el tamaño de una imagen seleccionada.
-4. Pulsa **Exportar PDF** para guardar una copia o guarda un proyecto editable para seguir después.
+4. Pulsa **Guardar como** para guardar una copia o guarda un proyecto editable para seguir después.
 
 El editor distingue las apariciones de una imagen repetida. En una página escaneada como una sola foto se puede mover la foto entera. Las líneas vectoriales y las figuras que ya forman parte de una foto no son imágenes independientes. Si un PDF tiene capas o recortes complejos, revisa el resultado en la vista previa. Ajusta las imágenes antes de corregir texto por OCR. Cuando hay correcciones de OCR, deshazlas antes de desplazar la imagen que les sirve de fondo.
 
@@ -37,7 +37,7 @@ El editor distingue las apariciones de una imagen repetida. En una página escan
 
 ## Exportar el documento completo o páginas seleccionadas
 
-Abre la **flecha junto a Exportar PDF** y elige el formato. En **Páginas** verás **Todo el documento** seleccionado por defecto. Puedes elegir **Página actual** o **Páginas específicas** y escribir, por ejemplo, `1-3, 5`. Pulsa **Exportar** para guardar la selección con los cambios aplicados. El PDF original permanece intacto.
+Abre la **flecha junto a Guardar cambios** y elige el formato. En **Páginas** verás **Todo el documento** seleccionado por defecto. Puedes elegir **Página actual** o **Páginas específicas** y escribir, por ejemplo, `1-3, 5`. Pulsa **Exportar** para guardar la selección con los cambios aplicados. El PDF original permanece intacto.
 
 | Formato | Resultado |
 |---|---|
@@ -61,7 +61,7 @@ Al iniciar el ejecutable se abre **Taller de arquitectura**, un ejemplo ficticio
 | 3 | En **Estructura → Formularios**, cambia el responsable y la modalidad de la reunión. | Tras exportar el PDF y abrirlo otra vez, los campos siguen siendo interactivos. |
 | 4 | Pulsa **OCR**, elige el fondo automático o fotográfico y cambia «Casa del Valle» por «Casa del Lago». | Amplía la vista previa para comprobar los bordes de las letras sobre el cielo. |
 
-**Aplicar cambios** actualiza las páginas en memoria. Ctrl+Z deshace esa operación. Para conservar los cambios en el disco usa **Exportar PDF** o guarda un proyecto editable.
+**Aplicar cambios** actualiza las páginas en memoria. Ctrl+Z deshace esa operación. Para conservar los cambios en el disco usa **Guardar cambios** o guarda un proyecto editable.
 
 ![Edición de la tabla en el ejemplo integrado](../capturas/Tabla.png)
 
@@ -87,7 +87,7 @@ El editor de [formularios](FORMULARIOS.md) permite rellenar controles AcroForm. 
 2. Haz clic en un texto y escribe. Pulsa **Esc** para terminar la edición. Si quieres reemplazar toda la caja, pulsa **Ctrl+A** mientras escribes.
 3. Selecciona la fuente, tamaño, estilo, color, alineación, interlineado y espacio entre letras en **Propiedades**. El tamaño de letra y las posiciones están en puntos PDF.
 4. Arrastra el cuadro o su borde para moverlo. Los controles laterales cambian el ancho y las esquinas ajustan también el tamaño de letra. En **Posición y tamaño** puedes introducir medidas y el ángulo de rotación del texto.
-5. Comprueba el resultado en **Vista previa**. **Exportar PDF** descarga una copia cuyo nombre termina en « - editado.pdf». El original se conserva.
+5. Comprueba el resultado en **Vista previa**. **Guardar como** permite crear una copia. El original se conserva.
 
 ![Panel de edición y orden de lectura](../capturas/Columnas.png)
 
@@ -130,7 +130,7 @@ La regla de la barra derecha abre una paleta flotante. Arrástrala por el títul
 
 Pulsa **+ Anotar** para comentar la página o una selección. Elige un color y pulsa **Guardar nota** o **Ctrl + Enter**. Arrastra la cabecera para mover la tarjeta o minimízala mientras lees. En **Notas** puedes buscar por texto, cita, color o página, editar y eliminar. Pulsa el número de página para volver a ella.
 
-Las notas se asocian al contenido exacto del PDF y al perfil de Windows en escritorio. En la versión web dependen del navegador y del sitio. Renombrar el archivo conserva esa asociación. Una copia modificada se considera otro documento. Las notas y los fragmentos se almacenan sin cifrar en el equipo y no se incrustan en el PDF. Usa **Exportar JSON** e **Importar JSON** para trasladar las notas entre perfiles o puertos.
+Las notas se asocian al contenido exacto del PDF y al perfil de Windows en escritorio. En la versión web dependen del navegador y del sitio. Renombrar el archivo conserva esa asociación. Una copia modificada se considera otro documento. Las notas y los fragmentos se almacenan sin cifrar en el equipo. En Windows pulsa **Guardar cambios** para incrustarlos como comentarios y resaltados en el PDF. Al abrir el archivo desde el Explorador, Recientes o Abrir PDF, cada nota guardada, modificada o eliminada actualiza automáticamente el archivo vecino `nombre.notas.md`. Si arrastras el archivo, usa **Guardar como** para elegir su ubicación. Si el Markdown ya existía o lo modificaste externamente, Pliego avisa y lo conserva. Los documentos cifrados requieren confirmación para crear el Markdown en texto plano. Usa **Exportar JSON** e **Importar JSON** para trasladar las notas entre perfiles o puertos.
 
 ### Anclar una nota
 
@@ -212,11 +212,11 @@ El ajuste automático distingue entre papel y fotografía. Si hay dificultades p
 
 | Acción | Resultado |
 |---|---|
-| Ctrl+S | Exporta una copia PDF con texto seleccionable. |
-| Ctrl+Mayús+S | Descarga un proyecto .pliego con el PDF base actual y los cambios. Se abre desde **Abrir PDF**. |
+| Ctrl+S | Guarda cambios y notas dentro del PDF abierto. |
+| Ctrl+Mayús+S | Guardar como permite elegir un nuevo PDF. Para guardar un proyecto editable usa el menú de guardado. |
 | Ctrl+O | Abre un PDF o proyecto. El programa avisa si hay cambios sin guardar. |
 
-Guarda antes de cerrar la pestaña. El borrador de Windows permite recuperar cambios pero no actualiza el archivo original. Los proyectos pueden contener el texto y las imágenes previas a la edición, aunque los hayas borrado. El historial de deshacer solo está disponible en la sesión abierta. No compartas un proyecto si solo quieres entregar el resultado final. Para los PDF cifrados, usa **Exportar PDF**. Se mantiene la protección y se desactiva el formato de proyecto sin cifrar. Los documentos con firmas digitales detectadas requieren una copia sin firmar.
+Guarda antes de cerrar la pestaña. El borrador de Windows permite recuperar cambios pero no actualiza el archivo original. Los proyectos pueden contener el texto y las imágenes previas a la edición, aunque los hayas borrado. El historial de deshacer solo está disponible en la sesión abierta. No compartas un proyecto si solo quieres entregar el resultado final. Para los PDF cifrados, usa **Guardar cambios**. Se mantiene la protección y se desactiva el formato de proyecto sin cifrar. Los documentos con firmas digitales detectadas requieren una copia sin firmar.
 
 ## Atajos
 
@@ -274,7 +274,7 @@ node tests/asistente.mjs
 
 La prueba del asistente usa Ollama con `qwen3.5:2b`, un modelo local de búsqueda y una entrada de Ollama Cloud. Las solicitudes externas se bloquean durante esta prueba. Para una verificación independiente de cuatro copias exportadas y del taller de arquitectura, ejecuta `python tests/verificar.py --taller` con pypdf y Poppler disponibles. Los archivos de prueba y las capturas se generan en `tmp/qa-*`.
 
-Para reconstruir el ejecutable, cierra las instancias de Pliego 4.0.1, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
+Para reconstruir el ejecutable, cierra las instancias de Pliego 4.1.0, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
 
 ## Referencias
 

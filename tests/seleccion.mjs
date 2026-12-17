@@ -1,7 +1,7 @@
 import { chromium } from 'playwright'
 import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const dir = await mkdtemp('tmp/selection-')
@@ -100,6 +100,30 @@ try {
   await page.getByTitle('Anotar', { exact: true }).click()
   assert.equal(await page.locator('.noteForm blockquote').innerText(), 'carries significant amounts')
   console.log('Frase y cita completas OK')
+  // Only save into the disposable fixture, never into a supplied document.
+  if (!process.argv[2]) {
+    const note = 'Revisar la sección de resultados'
+    await page.locator('.noteForm textarea').fill(note)
+    const write = page.waitForResponse('**/api/desktop/notes')
+    await page.getByText('Guardar nota', { exact: true }).click()
+    assert.equal((await (await write).json()).warning, '')
+    const md = await readFile(dir + '/fragmentos.notas.md', 'utf8')
+    assert.ok(md.includes(note) && md.includes('carries significant amounts'))
+    for (const shortcut of [false, true]) {
+      const saved = page.waitForResponse('**/api/desktop/save')
+      if (shortcut) await page.keyboard.press('Control+s')
+      else await page.getByTitle('Guardar cambios y notas en el PDF (Ctrl+S)').click()
+      const result = await (await saved).json()
+      assert.equal(result.count, 1, JSON.stringify(result))
+    }
+    execFileSync(python, ['-c', `import sys,pymupdf as f
+d=f.open(sys.argv[1])
+p=d[0]
+a,=list(p.annots())
+assert a.type[1]=='Highlight' and a.info['content']==sys.argv[2]
+p.get_pixmap().save(sys.argv[3])`, file, note, dir + '/vista.png'])
+    console.log('PDF, Markdown y Ctrl+S OK', dir)
+  }
 } finally {
   server.kill()
   await browser.close()

@@ -13,9 +13,12 @@ import time
 import webbrowser
 
 from flask import abort, jsonify, request, Response
+import pdf_notes
+import pymupdf as fitz
+import pdf_tools
 
 
-def choose_files():
+def choose_files(save=None):
     # The native dialog returns paths only for files selected by the user.
     class Dialog(ctypes.Structure):
         _fields_ = [
@@ -38,7 +41,16 @@ def choose_files():
     dialog.flags = 0x80000 | 0x1000 | 0x800 | 0x200 | 0x8 | 0x4
     ctypes.windll.user32.GetForegroundWindow.restype = wt.HWND
     dialog.owner = ctypes.windll.user32.GetForegroundWindow()
-    if not ctypes.windll.comdlg32.GetOpenFileNameW(ctypes.byref(dialog)):
+    choose = ctypes.windll.comdlg32.GetOpenFileNameW
+    if save:
+        buf.value = save.name
+        dialog.filter = "PDF\0*.pdf\0\0"
+        dialog.default = "pdf"
+        dialog.title = "Guardar PDF con anotaciones"
+        dialog.directory = str(save.parent) if save.is_absolute() else None
+        dialog.flags = 0x80000 | 0x800 | 0x8 | 0x4 | 0x2
+        choose = ctypes.windll.comdlg32.GetSaveFileNameW
+    if not choose(ctypes.byref(dialog)):
         if ctypes.windll.comdlg32.CommDlgExtendedError():
             raise ValueError("No se pudo abrir el selector de Windows.")
         return []
@@ -58,6 +70,7 @@ class Desktop:
               CREATE TABLE IF NOT EXISTS library(id TEXT PRIMARY KEY,name TEXT,png BLOB);
               CREATE TABLE IF NOT EXISTS reading(fingerprint TEXT PRIMARY KEY,page INTEGER DEFAULT 0,notes TEXT DEFAULT '[]');
               CREATE TABLE IF NOT EXISTS drafts(id TEXT PRIMARY KEY,name TEXT,seen INTEGER,data BLOB);
+              CREATE TABLE IF NOT EXISTS companions(path TEXT PRIMARY KEY,hash TEXT);
             """)
         self.start = self.remember(files)
 
@@ -91,13 +104,88 @@ class Desktop:
                 return
         webbrowser.open(address)
 
-    def handle(self, action, lookup):
+    def bind(self, session, key):
+        with closing(sqlite3.connect(self.db)) as db:
+            row = db.execute("SELECT path FROM recent WHERE id=?", (key,)).fetchone()
+        if row:
+            path = Path(row[0])
+            if path.suffix.lower() == ".pdf" and pdf_notes.digest(path.read_bytes()) == session.fingerprint:
+                session.path = path
+
+    def save_pdf(self, session, req, build, lock):
+        if session.protected and req.get("plainNotes") is not True:
+            abort(403, "Confirma el guardado de notas sin cifrar.")
+        if session.signed and req.get("confirmed") is not True:
+            abort(403, "Confirma la copia sin firma.")
+        path = session.path
+        expected = session.saved_fp or session.fingerprint
+        if session.signed or not path or req.get("asCopy"):
+            base = path or Path(session.name).with_suffix(".pdf")
+            suffix = " - copia sin firma" if session.signed else " - copia" if path else ""
+            chosen = choose_files(base.with_name(base.stem + suffix + ".pdf"))
+            if not chosen:
+                return jsonify(cancelled=True)
+            dest = chosen[0]
+            if dest.suffix.lower() != ".pdf" or dest.is_symlink() or (path and path.resolve() == dest.resolve()):
+                raise ValueError("Elige otro nombre de archivo con extensión .pdf.")
+            expected = None
+            if dest.exists():
+                raw = dest.read_bytes()
+                with fitz.open("pdf", raw) as other:
+                    if other.needs_pass or pdf_tools._signed(other, raw):
+                        raise ValueError("Ese PDF está firmado o protegido. Elige otro nombre.")
+                expected = pdf_notes.digest(raw)
+            path = dest
+        with lock, closing(sqlite3.connect(self.db)) as db, db:
+            order = [str(p["src"] if p["src"] is not None else p["uid"]) for p in req["pages"]]
+            notes = self.read_notes(db, session)[1]
+            mapped = self.map_notes(notes, order)
+            if any(n["page"] not in order for n in notes):
+                raise ValueError("Hay notas sin página. Restaura la página o cambia el anclaje antes de guardar.")
+            data = pdf_notes.embed(build(session, req), session.password, mapped)
+            if len(data) > 180 * 1024**2:
+                abort(413)
+            fp = pdf_notes.digest(data)
+            try:
+                pdf_notes.replace(path, data, expected)
+            except OSError:
+                raise ValueError("No se pudo guardar. Revisa los permisos o usa Guardar como.")
+            if not session.signed:
+                session.path, session.saved_fp, session.order = path, fp, order
+                session.allow_plain_notes = True
+            db.execute("INSERT OR REPLACE INTO reading VALUES(?,?,?)", (fp, req["page"], json.dumps(mapped)))
+            warning = pdf_notes.markdown(db, path, fp, mapped)
+        self.remember([path])
+        return jsonify(name=path.name, fingerprint=fp, warning=warning, count=len(mapped))
+
+    @staticmethod
+    def map_notes(notes, order):
+        if not order:
+            return notes
+        return [dict(n, page=str(order.index(n["page"]))) if n["page"] in order else n for n in notes]
+
+    @staticmethod
+    def read_notes(db, session):
+        fp = session.saved_fp or session.fingerprint
+        row = db.execute("SELECT page,notes FROM reading WHERE fingerprint=?", (fp,)).fetchone()
+        if not row:
+            return 0, session.embedded_notes
+        notes = json.loads(row[1])
+        if session.order:
+            for n in notes:
+                if n["page"].isdigit() and int(n["page"]) < len(session.order):
+                    n["page"] = session.order[int(n["page"])]
+        return row[0], notes
+
+    def handle(self, action, lookup, build=None, lock=None):
         if not secrets.compare_digest(request.headers.get("X-Pliego-Desktop", ""), self.token):
             abort(403, "Abre esta función desde Pliego para Windows.")
         if action == "pick":
             return jsonify(self.remember(choose_files()))
         req = request.get_json(silent=True) or {}
         key = req.get("id")
+        if action == "save":
+            return self.save_pdf(lookup(req["key"]), req, build, lock)
         with closing(sqlite3.connect(self.db)) as db, db:
             if action == "home":
                 recent = [dict(id=k, name=Path(p).name, folder=str(Path(p).parent))
@@ -128,17 +216,21 @@ class Desktop:
                 return jsonify([dict(id=i, name=n, png=base64.b64encode(p).decode()) for i,n,p in
                                 db.execute("SELECT id,name,png FROM library ORDER BY name COLLATE NOCASE")])
             elif action in ("reading", "notes", "position"):
-                fp = lookup(req["key"]).fingerprint
-                db.execute("INSERT OR IGNORE INTO reading(fingerprint) VALUES(?)", (fp,))
+                session = lookup(req["key"])
+                fp = session.saved_fp or session.fingerprint
+                db.execute("INSERT OR IGNORE INTO reading(fingerprint,notes) VALUES(?,?)",
+                           (fp, json.dumps(session.embedded_notes)))
                 if action == "notes":
-                    if not isinstance(req.get("notes"), list):
-                        abort(422)
-                    db.execute("UPDATE reading SET notes=? WHERE fingerprint=?", (json.dumps(req["notes"]), fp))
+                    notes = self.map_notes(pdf_notes.validate(req.get("notes")), session.order)
+                    db.execute("UPDATE reading SET notes=? WHERE fingerprint=?", (json.dumps(notes), fp))
+                    if session.protected and not session.allow_plain_notes:
+                        return jsonify(warning="Nota local. Confirma con Ctrl+S para crear el Markdown sin cifrar.")
+                    return jsonify(warning=pdf_notes.markdown(db, session.path, fp, notes))
                 elif action == "position":
                     db.execute("UPDATE reading SET page=? WHERE fingerprint=?", (int(req["page"]), fp))
                 else:
-                    page, notes = db.execute("SELECT page,notes FROM reading WHERE fingerprint=?", (fp,)).fetchone()
-                    return jsonify(page=page, notes=json.loads(notes))
+                    page, notes = self.read_notes(db, session)
+                    return jsonify(page=page, notes=notes)
             elif action == "snapshot":
                 doc = lookup(req["key"])
                 if doc.signed or doc.protected:
