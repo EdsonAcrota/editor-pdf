@@ -1,3 +1,81 @@
+.web .webStamps {
+  width: min(525px, calc(100% - 20px));
+  right: 12px;
+  padding: 18px;
+  z-index: 24;
+  max-height: calc(100% - 20px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.webStamps .closeStamp {
+  position: absolute;
+  right: 10px;
+  top: 7px;
+}
+.webStamps legend {
+  font-size: 15px;
+  margin-bottom: 5px;
+}
+.webStamps .stampLayout label {
+  margin: 8px 0;
+  display: block;
+}
+.webStamps .stampLayout input[type='range'] {
+  padding: 0;
+  accent-color: var(--blue);
+}
+.webStamps .stampSelection button {
+  padding: 0;
+  min-width: 28px;
+}
+.webStamps .stampRange,
+.webStamps .row {
+  display: flex;
+  gap: 6px;
+  align-items: end;
+}
+.webStamps .stampRange label,
+.webStamps .row label {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.webStamps .stampRange button {
+  background: #eef4ff;
+  color: var(--blue);
+}
+.webStamps .stampSelection select {
+  flex: 1;
+}
+.webStamps .stampLayout {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.webStamps .stampPreview {
+  min-width: 0;
+}
+.webStamps .pickPdf input[type='file'] {
+  height: 100%;
+}
+@media (max-width: 530px) {
+  .web .webStamps {
+    padding: 12px;
+  }
+  .webStamps .stampLayout {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .webStamps .stampSelection {
+    gap: 1px;
+  }
+  .webStamps .stampSample {
+    width: 40px;
+  }
+  .web .webActions > button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 5px;
+  }
+}
 .web header {
   height: 56px;
   padding: 0 20px;

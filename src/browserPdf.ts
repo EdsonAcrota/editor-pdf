@@ -102,6 +102,12 @@ export function release(doc: WebDoc) {
   void pdf?.loadingTask.destroy()
 }
 export async function browserRequest(path: string, payload: object, signal?: AbortSignal): Promise<Response> {
+  if (path === 'stamps/clean' && payload instanceof FormData) {
+    const photo = payload.get('photo')
+    if (!(photo instanceof File)) throw Error('Elige una foto del sello.')
+    const { cleanPhoto } = await import('./browserStamps')
+    return new Response(await cleanPhoto(photo))
+  }
   const req = payload as { key: string; page: { src: number }; scale: number; text: string }
   if (path === 'translate') {
     const parts = []

@@ -13,10 +13,12 @@ import {
   Plus,
   ShieldCheck,
   SlidersHorizontal,
+  Stamp,
   X,
 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './style.css'
+import './studio.css'
 import './reader.css'
 import './focus.css'
 import './notes.css'
@@ -26,6 +28,84 @@ import { Thumb } from './Canvas'
 import { clamp, save } from './model'
 import { exportPages, readPdf, release, type WebDoc, type Changes } from './browserPdf'
 import logo from './mark.svg'
+import { StampManager, type StampEntry } from './StampManager'
+import { stampPdf, stampPages } from './browserStamps'
+
+function StampPanel({ doc, current, close }: { doc: WebDoc; current: number; close: () => void }) {
+  const [stamp, choose] = useState<StampEntry>()
+  const [busy, setBusy] = useState(false)
+  const [width, setWidth] = useState(25)
+  const [opacity, setOpacity] = useState(1)
+  const [anchor, setAnchor] = useState(8)
+  const [offset, setOffset] = useState([0, 0])
+  const [range, setRange] = useState(String(current + 1))
+  const [error, warn] = useState('')
+  let index = current
+  try {
+    index = stampPages(range, doc.pages.length)[0]
+  } catch {
+    /* Allow partial ranges while typing. */
+  }
+  async function download() {
+    if (!stamp || busy) return
+    warn('')
+    setBusy(true)
+    try {
+      await stampPdf(doc, stamp.png, range, width, opacity, anchor, offset)
+      close()
+    } catch (e) {
+      warn((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="webTools webStamps toolBody" role="dialog" aria-label="Sellos">
+      <button className="closeStamp" title="Cerrar sellos" disabled={busy} onClick={close}>
+        <X />
+      </button>
+      <StampManager
+        session={doc.key}
+        page={doc.pages[index]}
+        number={index + 1}
+        stamp={stamp}
+        choose={choose}
+        busy={busy}
+        setBusy={setBusy}
+        width={width}
+        setWidth={setWidth}
+        opacity={opacity}
+        setOpacity={setOpacity}
+        anchor={anchor}
+        setAnchor={setAnchor}
+        offset={offset}
+        setOffset={setOffset}
+      />
+      {stamp && (
+        <div className="stampRange">
+          <label>
+            Páginas a sellar
+            <input
+              value={range}
+              placeholder="Todas · ejemplo 1-3, 5"
+              onChange={(e) => {
+                setRange(e.target.value)
+                warn('')
+              }}
+            />
+          </label>
+          <button onClick={() => setRange(String(current + 1))}>Actual</button>
+          <button onClick={() => setRange('')}>Todas</button>
+        </div>
+      )}
+      {error && <span role="alert">{error}</span>}
+      <button className="primary" disabled={!stamp || busy} onClick={download}>
+        <Download />
+        {busy ? 'Procesando…' : 'Descargar PDF sellado'}
+      </button>
+    </div>
+  )
+}
 
 function Viewer({ doc, active }: { doc: WebDoc; active: boolean }) {
   const [i, go] = useState(0)
@@ -39,6 +119,7 @@ function Viewer({ doc, active }: { doc: WebDoc; active: boolean }) {
     return () => narrow.removeEventListener('change', resize)
   }, [])
   const [edit, tools] = useState(false)
+  const [stamps, showStamps] = useState(false)
   const [working, busy] = useState(false)
   const [error, warn] = useState('')
   const [options, set] = useState<Changes>({
@@ -101,10 +182,29 @@ function Viewer({ doc, active }: { doc: WebDoc; active: boolean }) {
           {doc.signed || doc.locked ? (
             <span className="signedLabel">{doc.signed ? 'Firmado' : 'Protegido'} · Solo lectura</span>
           ) : (
-            <button className="primary" onClick={() => tools(!edit)}>
-              <SlidersHorizontal />
-              Editar copia
-            </button>
+            <>
+              <button
+                title="Sellos"
+                aria-pressed={stamps}
+                onClick={() => {
+                  tools(false)
+                  showStamps(!stamps)
+                }}
+              >
+                <Stamp />
+                Sellos
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  showStamps(false)
+                  tools(!edit)
+                }}
+              >
+                <SlidersHorizontal />
+                Editar copia
+              </button>
+            </>
           )}
           <button title="Descargar original" onClick={() => save(doc.file, doc.name)}>
             <Download />
@@ -145,6 +245,7 @@ function Viewer({ doc, active }: { doc: WebDoc; active: boolean }) {
               scaleFor={(p) => (zoom ? zoom / 75 : Math.min(100 / 75, Math.max(1, width - 28) / p.w))}
             />
           </div>
+          {stamps && <StampPanel doc={doc} current={i} close={() => showStamps(false)} />}
           {edit && (
             <form
               className="webTools"

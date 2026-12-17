@@ -4,7 +4,9 @@
 
 La versión web funciona sin instalar en navegadores modernos. Abre varios PDF locales, permite leer, medir, anotar, exportar Markdown y JSON, extraer, combinar, invertir y girar páginas, numerarlas y añadir encabezados y marcas de agua. Los PDF se procesan en el dispositivo. Las notas se guardan en el navegador. La traducción en línea requiere activación y envía a Google solo las selecciones que no resuelve el diccionario local.
 
-Usa la versión de escritorio para editar texto existente, trabajar con sellos, usar OCR, formularios y el asistente IA o crear copias editables de archivos firmados. En la web los documentos detectados como firmados o protegidos se abren en lectura. Las copias de páginas pueden perder formularios y marcadores.
+En un PDF editable, abre **Sellos → Añadir foto del sello**. El navegador elimina el papel blanco, recorta la tinta y guarda un PNG transparente en la biblioteca local de ese navegador. Puedes descargar el PNG, renombrarlo o eliminarlo. Elige la posición, el ancho, la opacidad y los desplazamientos en milímetros. **Descargar PDF sellado** crea una copia de todas las páginas y coloca el sello en las indicadas. Un sello gráfico no es una firma digital.
+
+Usa la versión de escritorio para editar texto existente, usar OCR, formularios y el asistente IA o crear copias editables de archivos firmados. En la web los documentos detectados como firmados o protegidos se abren en lectura. Las copias de páginas pueden perder formularios y marcadores.
 
 Con Node.js 24 y las dependencias instaladas con `npm ci`, ejecuta `npm run build:pages`. Publica únicamente el contenido de `tmp/pages/editor-pdf/` en la raíz de la rama `gh-pages`. Para probarlo localmente ejecuta `python -m http.server 5291 --bind 127.0.0.1 --directory tmp/pages` y, en otra terminal, `node tests/pages.mjs`.
 
