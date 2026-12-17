@@ -140,7 +140,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
   const [mode, modeSet] = useState<'select' | 'hand' | 'measure'>('select')
   const [selection, select] = useState('')
   const [anchor, place] = useState<DOMRect>()
-  const [auto, enable] = useState(true)
+  const [auto, enable] = useState(import.meta.env.MODE !== 'pages')
   const [pinning, pin] = useState(false)
   const selectedBoxes = useRef<Box[]>([])
   useEffect(() => {
@@ -275,6 +275,14 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
           title="Traducción automática EN → ES · Envía a Google solo las selecciones que no estén en el diccionario"
           aria-pressed={auto}
           onClick={() => {
+            if (
+              import.meta.env.MODE === 'pages' &&
+              !auto &&
+              !confirm(
+                'Las selecciones sin traducción local se enviarán a Google Translate. ¿Activar la traducción automática?',
+              )
+            )
+              return
             enable(!auto)
             change('select')
           }}

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { GripHorizontal, Volume2, X, Minus, Plus } from 'lucide-react'
 import { api, clamp } from './model'
 
-const dictionary: Promise<Map<string, string[]>> = fetch('/assets/eng-es.json')
+const dictionary: Promise<Map<string, string[]>> = fetch(import.meta.env.BASE_URL + 'assets/eng-es.json')
   .then((res) => res.json())
   .then((words) => new Map<string, string[]>(Object.entries(words)))
   .catch(() => new Map())
@@ -119,7 +119,7 @@ export function Translation({
       </div>
       {result?.local ? (
         <a
-          href="/assets/eng-es.txt"
+          href={import.meta.env.BASE_URL + 'assets/eng-es.txt'}
           target="_blank"
           rel="noopener"
           style={{ fontSize: 10, color: '#70809b' }}

@@ -268,6 +268,9 @@ export class ApiError extends Error {
   }
 }
 export async function api(path: string, payload: object, signal?: AbortSignal) {
+  if (import.meta.env.MODE === 'pages') {
+    return (await import('./browserPdf')).browserRequest(path, payload, signal)
+  }
   const multi = payload instanceof FormData
   const res = await fetch('/api/' + path, {
     method: 'POST',

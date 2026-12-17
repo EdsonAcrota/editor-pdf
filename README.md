@@ -1,5 +1,13 @@
 # Pliego 3.6.1 · Editor de PDF para Windows
 
+### [Abrir Pliego Web en GitHub Pages](https://edsonacrota.github.io/editor-pdf/)
+
+La versión web funciona sin instalar en navegadores modernos. Abre varios PDF locales, permite leer, medir, anotar, exportar Markdown y JSON, extraer, combinar, invertir y girar páginas, numerarlas y añadir encabezados y marcas de agua. Los PDF se procesan en el dispositivo. Las notas se guardan en el navegador. La traducción en línea requiere activación y envía a Google solo las selecciones que no resuelve el diccionario local.
+
+Usa la versión de escritorio para editar texto existente, trabajar con sellos, usar OCR, formularios y el asistente IA o crear copias editables de archivos firmados. En la web los documentos detectados como firmados o protegidos se abren en lectura. Las copias de páginas pueden perder formularios y marcadores.
+
+Con Node.js 24 y las dependencias instaladas con `npm ci`, ejecuta `npm run build:pages`. Publica únicamente el contenido de `tmp/pages/editor-pdf/` en la raíz de la rama `gh-pages`. Para probarlo localmente ejecuta `python -m http.server 5291 --bind 127.0.0.1 --directory tmp/pages` y, en otra terminal, `node tests/pages.mjs`.
+
 **PDF firmados** se abren en modo de solo lectura. **Descargar original** conserva los bytes del archivo recibido. **Editar una copia** crea otra pestaña con un PDF sin firma. Pliego detecta las firmas sin comprobar su validez criptográfica.
 
 Este fork de [Pliego](https://github.com/jceronch1/editor-pdf) incorpora un administrador de sellos, marcas de agua con imágenes, encabezados e inversión del orden de las páginas. El PDF y las fotos se procesan en tu equipo.
