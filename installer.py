@@ -1,25 +1,34 @@
 """Build the per-user Pliego installer using Windows Installer and CPython 3.12."""
 from pathlib import Path
+import uuid
 import msilib as m
 from msilib import schema, sequence
 
 root = Path(__file__).resolve().parent
-exe = root / "dist" / "Pliego 4.0.1.exe"
-product = "{C99BDCCD-BB42-428B-A4A8-04B41BE63709}"
+version = "4.0.1"
+exe = root / "dist" / f"Pliego {version}.exe"
 upgrade = "{CF24B952-CCF8-4A43-B201-44D3956551AA}"
+product = "{" + str(uuid.uuid5(uuid.UUID(upgrade), version)).upper() + "}"
 component = "{5DC5A14C-A2F2-4B11-BABE-B0C3E474D162}"
-target = root / "dist" / "Pliego-4.0.1-x64.msi"
+target = root / "dist" / f"Pliego-{version}-x64.msi"
 if not exe.is_file() or not m.AMD64:
-    raise RuntimeError("Primero genera Pliego 4.0.1.exe con Python x64.")
-db = m.init_database(str(target), schema, "Pliego", product, "4.0.1", "EdsonAcrota")
+    raise RuntimeError(f"Primero genera {exe.name} con Python x64.")
+db = m.init_database(str(target), schema, "Pliego", product, version, "EdsonAcrota")
 # Compressed, long file names and limited user privileges.
 summary = db.GetSummaryInformation(1)
 summary.SetProperty(m.PID_WORDCOUNT, 10)
 summary.Persist()
 del summary
 for table in sequence.tables:
-    m.add_data(db, table, [row for row in getattr(sequence, table) if row[2] > 0])
+    rows = [row for row in getattr(sequence, table) if row[2] > 0]
+    if table == "InstallExecuteSequence":
+        # Remove the older release inside the transaction, before ProcessComponents.
+        rows = [row for row in rows if row[0] != "RemoveExistingProducts"]
+        rows.append(("RemoveExistingProducts", "PLIEGO_OLD", 1501))
+    m.add_data(db, table, rows)
+m.add_data(db, "Upgrade", [(upgrade, None, version, None, 0, None, "PLIEGO_OLD")])
 m.add_data(db, "Property", [
+    ("SecureCustomProperties", "PLIEGO_OLD"),
     ("UpgradeCode", upgrade), ("ARPNOMODIFY", "1"), ("INSTALLLEVEL", "1"),
     ("ARPURLINFOABOUT", "https://github.com/EdsonAcrota/editor-pdf"),
     ("ARPPRODUCTICON", "Pliego.ico"),
@@ -45,7 +54,7 @@ m.add_data(db, "Shortcut", [
     (("Desktop", "DesktopFolder"), ("StartMenu", "ProgramMenuFolder"))
 ])
 # Register an alternative handler only. Never change Windows UserChoice or the default PDF reader.
-registry = [("Version", 1, r"Software\EdsonAcrota\Pliego", "Version", "4.0.1", "App")]
+registry = [("Version", 1, r"Software\EdsonAcrota\Pliego", "Version", version, "App")]
 for ext in ("pdf", "pliego"):
     handler = "Pliego." + ext
     prefix = "Software\\Classes\\" + handler
