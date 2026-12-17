@@ -1,0 +1,106 @@
+import { chromium } from 'playwright'
+import { spawn, execFileSync } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { mkdtemp } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+const dir = await mkdtemp('tmp/selection-')
+const file = process.argv[2] || dir + '/fragmentos.pdf'
+const python = '.venv/Scripts/python.exe'
+const [width, height, boxes] = JSON.parse(
+  execFileSync(
+    python,
+    [
+      '-c',
+      `
+import pymupdf as f,json,sys
+if sys.argv[2]=='sample':
+ d=f.open()
+ p=d.new_page(width=590,height=770)
+ x=100
+ for part,font in [('carries signi','tiro'),('fi','hebo'),('cant amounts of nutrients,','tiro')]:
+  p.insert_text((x,350),part,fontname=font,fontsize=17)
+  x+=f.get_text_length(part,fontname=font,fontsize=17)
+ d.save(sys.argv[1])
+d=f.open(sys.argv[1])
+p=d[0]
+words=p.get_text("words",flags=f.TEXTFLAGS_WORDS & ~f.TEXT_PRESERVE_LIGATURES)
+i=next(i for i,b in enumerate(words) if b[4]=='significant' and words[i+1][4]=='amounts')
+print(json.dumps([p.rect.width,p.rect.height,[w[:4] for w in words[i-1:i+2]]]))
+`,
+      file,
+      process.argv[2] ? 'real' : 'sample',
+    ],
+    { encoding: 'utf8' },
+  ),
+)
+const server = spawn(
+  python,
+  [
+    '-u',
+    '-c',
+    [
+      'import app,sys',
+      'from waitress import create_server',
+      'app.desktop=app.Desktop(sys.argv[1],[sys.argv[2]])',
+      'server=create_server(app.app, host="127.0.0.1", port=0)',
+      'print("http://127.0.0.1:"+str(server.effective_port)+"/#desktop="+app.desktop.token,flush=True)',
+      'server.run()',
+    ].join('\n'),
+    dir,
+    file,
+  ],
+  { stdio: ['ignore', 'pipe', 'inherit'] },
+)
+const browser = await chromium.launch({ channel: 'msedge', headless: true })
+const page = await browser.newPage({ viewport: { width: 1920, height: 920 } })
+page.setDefaultTimeout(30000)
+await page.route('**/api/translate', (r) => r.fulfill({ json: { text: 'Prueba local' } }))
+try {
+  for await (const line of createInterface({ input: server.stdout })) {
+    if (line.startsWith('http://')) {
+      await page.goto(line)
+      break
+    }
+  }
+  const sheet = page.locator('.reading .sheetFrame').first()
+  await sheet.locator('.raster img').waitFor()
+  for (const zoom of [100, 130, 160]) {
+    if (zoom !== 100) for (let j = 0; j < 3; j++) await page.locator('.readZoom [title=Acercar]').click()
+    await page.locator('.reading').evaluate((el, y) => {
+      const frame = el.firstElementChild
+      el.scrollTop = frame.offsetTop + y * frame.offsetHeight - el.clientHeight / 2
+    }, boxes[1][1] / height)
+    const rect = await sheet.boundingBox()
+    for (const [index, ratio, expected] of [
+      [1, 0.1, 'significant'],
+      [1, 0.52, 'significant'],
+      [1, 0.91, 'significant'],
+      [0, 0.5, 'carries'],
+      [2, 0.5, 'amounts'],
+    ]) {
+      const box = boxes[index]
+      await page.mouse.dblclick(
+        rect.x + (rect.width * (box[0] + (box[2] - box[0]) * ratio)) / width,
+        rect.y + (rect.height * (box[1] + box[3])) / 2 / height,
+      )
+      assert.equal(await page.evaluate(() => window.getSelection().toString().trim()), expected)
+      assert.equal(await page.locator('.gloss span').innerText(), expected)
+    }
+    console.log(zoom + '% · significant x3, carries, amounts OK')
+  }
+  const rect = await sheet.boundingBox()
+  const y = rect.y + (rect.height * (boxes[1][1] + boxes[1][3])) / 2 / height
+  await page.evaluate(() => window.getSelection().removeAllRanges())
+  await page.mouse.move(rect.x + (rect.width * (boxes[0][0] + 0.2)) / width, y)
+  await page.mouse.down()
+  await page.mouse.move(rect.x + (rect.width * (boxes[2][2] - 0.2)) / width, y, { steps: 18 })
+  await page.mouse.up()
+  assert.equal(await page.locator('.gloss span').innerText(), 'carries significant amounts')
+  await page.getByTitle('Anotar', { exact: true }).click()
+  assert.equal(await page.locator('.noteForm blockquote').innerText(), 'carries significant amounts')
+  console.log('Frase y cita completas OK')
+} finally {
+  server.kill()
+  await browser.close()
+}

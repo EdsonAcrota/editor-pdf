@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect, useEffect, type RefObject } from 'react'
+import { useState, useRef, useLayoutEffect, useEffect, useMemo, type RefObject } from 'react'
 import { MousePointer2, Hand, Ruler, NotebookPen, Languages, Plus } from 'lucide-react'
 import { Translation, MeasurePanel } from './ReadingPopup'
 import {
@@ -11,12 +11,69 @@ import {
   useNoteExport,
 } from './NotesPanel'
 import { Raster } from './Canvas'
-import { api, desktopToken, type Doc, type Sheet, save, uid, widthOf } from './model'
+import { api, desktopToken, type Block, type Doc, type Sheet, save, turn, uid, widthOf } from './model'
 import { readingOrder } from './structureModel'
 
 type Point = { x: number; y: number; page: number }
 type Scale = { ratio: number; unit: string }
 const pageId = (p: Sheet) => String(p.src ?? p.uid)
+
+// A PDF can switch fonts inside a word (e.g. signi | fi | cant).
+// Join touching glyph runs only in the selection layer, keeping the original
+// block IDs, style boundaries and editor geometry intact.
+function selectableWords(blocks: Block[]) {
+  type Word = { text: string; left: number; width: number }
+  const result = new Map<Block, Word[][]>()
+  let previous: { word: Word; end: number; baseline: number; size: number; angle: number } | undefined
+  for (const b of blocks) {
+    const lines = b.lines?.length ? b.lines : b.text.split('\n')
+    if (b.changed || !b.wordLayout || b.wordLayout.length !== lines.length) {
+      previous = undefined
+      continue
+    }
+    const angle = b.angle || 0
+    const origin = turn(b.x, b.y, -angle)
+    const rows: Word[][] = []
+    for (const [k, line] of lines.entries()) {
+      const layout = b.wordLayout[k]
+      const tokens = line.match(/\S+/gu) || []
+      if (!tokens.length || layout.length !== 1 + 2 * tokens.length) {
+        previous = undefined
+        break
+      }
+      const baseline = origin.y + layout[0] + b.h / lines.length / 2 + 0.35 * b.size
+      const row: Word[] = []
+      for (const [n, text] of tokens.entries()) {
+        const left = layout[1 + n * 2],
+          width = layout[2 + n * 2]
+        const start = origin.x + left
+        if (previous && k === 0 && n === 0 && angle === previous.angle && !/^\s/u.test(line)) {
+          const em = Math.min(previous.size, b.size)
+          const gap = start - previous.end
+          if (
+            Math.abs(baseline - previous.baseline) < 0.13 * em &&
+            gap >= -0.12 * em &&
+            gap <= 0.08 * em &&
+            /[\p{L}\p{M}]$/u.test(previous.word.text) &&
+            /^[\p{L}\p{M}]/u.test(text)
+          ) {
+            previous.word.text += text
+            previous.word.width += gap + width
+            previous.end = start + width
+            continue
+          }
+        }
+        const word = { text, left, width }
+        row.push(word)
+        previous = { word, end: start + width, baseline, size: b.size, angle }
+      }
+      if (/\s$/u.test(line)) previous = undefined
+      rows.push(row)
+    }
+    if (rows.length === lines.length) result.set(b, rows)
+  }
+  return result
+}
 
 function VisiblePage({
   p,
@@ -31,6 +88,8 @@ function VisiblePage({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [visible, set] = useState(false)
+  const blocks = useMemo(() => (visible && selectable ? readingOrder(p) : []), [visible, selectable, p])
+  const wordRows = useMemo(() => selectableWords(blocks), [blocks])
   useEffect(() => {
     const observer = new IntersectionObserver(([item]) => set(item.isIntersecting), { rootMargin: '650px' })
     observer.observe(ref.current!)
@@ -47,7 +106,7 @@ function VisiblePage({
         <>
           <Raster p={p} session={session} scale={scale} preview />
           {selectable &&
-            readingOrder(p).map((b) => {
+            blocks.map((b) => {
               const lines = b.lines?.length ? b.lines : b.text.split('\n')
               return (
                 <div
@@ -63,14 +122,15 @@ function VisiblePage({
                     lineHeight: b.h / lines.length + 'px',
                     width: b.w,
                     height: b.h,
-                    pointerEvents: b.wordLayout && !b.changed ? 'none' : undefined,
+                    pointerEvents: wordRows.has(b) ? 'none' : undefined,
                     transform: 'rotate(' + (b.angle || 0) + 'deg)',
                   }}
                 >
                   {lines.map((line, k) => {
-                    const layout = !b.changed && b.wordLayout?.[k]
-                    const words = layout && line.match(/\S+/g)
-                    if (layout && words && layout.length === 1 + 2 * words.length) {
+                    const layout = b.wordLayout?.[k]
+                    const words = wordRows.get(b)?.[k]
+                    if (layout && words) {
+                      if (!words.length) return null
                       return (
                         <div
                           key={k}
@@ -81,9 +141,7 @@ function VisiblePage({
                             width: b.w,
                           }}
                         >
-                          {words.map((word, n) => {
-                            const left = layout[1 + n * 2],
-                              width = layout[2 + n * 2]
+                          {words.map(({ text: word, left, width }, n) => {
                             return (
                               <span
                                 key={n}

@@ -4,14 +4,14 @@ import msilib as m
 from msilib import schema, sequence
 
 root = Path(__file__).resolve().parent
-exe = root / "dist" / "Pliego 4.0.0.exe"
+exe = root / "dist" / "Pliego 4.0.1.exe"
 product = "{C99BDCCD-BB42-428B-A4A8-04B41BE63709}"
 upgrade = "{CF24B952-CCF8-4A43-B201-44D3956551AA}"
 component = "{5DC5A14C-A2F2-4B11-BABE-B0C3E474D162}"
-target = root / "dist" / "Pliego-4.0.0-x64.msi"
+target = root / "dist" / "Pliego-4.0.1-x64.msi"
 if not exe.is_file() or not m.AMD64:
-    raise RuntimeError("Primero genera Pliego 4.0.0.exe con Python x64.")
-db = m.init_database(str(target), schema, "Pliego", product, "4.0.0", "EdsonAcrota")
+    raise RuntimeError("Primero genera Pliego 4.0.1.exe con Python x64.")
+db = m.init_database(str(target), schema, "Pliego", product, "4.0.1", "EdsonAcrota")
 # Compressed, long file names and limited user privileges.
 summary = db.GetSummaryInformation(1)
 summary.SetProperty(m.PID_WORDCOUNT, 10)
@@ -45,7 +45,7 @@ m.add_data(db, "Shortcut", [
     (("Desktop", "DesktopFolder"), ("StartMenu", "ProgramMenuFolder"))
 ])
 # Register an alternative handler only. Never change Windows UserChoice or the default PDF reader.
-registry = [("Version", 1, r"Software\EdsonAcrota\Pliego", "Version", "4.0.0", "App")]
+registry = [("Version", 1, r"Software\EdsonAcrota\Pliego", "Version", "4.0.1", "App")]
 for ext in ("pdf", "pliego"):
     handler = "Pliego." + ext
     prefix = "Software\\Classes\\" + handler
