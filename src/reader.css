@@ -14,8 +14,7 @@
 .docTabs > div,
 .readerBar,
 .readResult,
-.translation,
-.noteList > div {
+.translation {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -70,8 +69,7 @@
   padding: 5px 12px;
 }
 .readerBar button,
-.translation button,
-.noteList button {
+.translation button {
   font-size: 12px;
   height: 30px;
   gap: 5px;
@@ -86,8 +84,7 @@
   color: #546582;
   white-space: nowrap;
 }
-.readResult,
-.noteList {
+.readResult {
   padding: 8px 12px;
   background: white;
   border-bottom: 1px solid var(--line);
@@ -102,14 +99,12 @@
 .translation {
   flex-wrap: wrap;
 }
-.translation a,
-.noteList label {
+.translation a {
   color: var(--blue);
   font-size: 12px;
   cursor: pointer;
 }
-.translation div,
-.noteList span {
+.translation div {
   white-space: pre-wrap;
   user-select: text;
   line-height: 1.5;
@@ -117,20 +112,6 @@
 }
 .translation div {
   width: 100%;
-}
-.noteList span {
-  flex: 1;
-}
-.noteList q {
-  display: block;
-  color: #667185;
-}
-.noteList input {
-  display: none;
-}
-.noteList > div {
-  padding: 6px 0;
-  border-top: 1px solid var(--line);
 }
 .readerBar select,
 .translation select,

@@ -59,6 +59,7 @@ import { Structure } from './Structure'
 import './structure.css'
 import './reader.css'
 import './focus.css'
+import './notes.css'
 import { responsePages, replacedText, type Target } from './assistantText'
 import logo from './mark.svg'
 import { Canvas, Thumb } from './Canvas'
@@ -1041,6 +1042,7 @@ function App({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!active || tools || structure) return
+      if ((e.target as HTMLElement).closest?.('.notesPanel')) return
       if (modal) {
         if (e.key === 'Escape') setModal(undefined)
         return
@@ -1228,7 +1230,7 @@ function App({
             )}
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 3.5.2</span>
+              <span>Pliego 3.6.0</span>
             </div>
             <i className="separator" />
             <div className="popover filename">

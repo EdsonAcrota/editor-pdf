@@ -1,6 +1,6 @@
-# Pliego 3.5.2 · Editor de PDF para Windows
+# Pliego 3.6.0 · Editor de PDF para Windows
 
-Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.5.2.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 3.6.0.exe` con doble clic. El programa abre una pestaña del navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
 
 ## Trabajar en el mismo PDF
 
@@ -114,7 +114,23 @@ Pliego consulta primero el [diccionario local de FreeDict y WikDict](../public/a
 
 La regla de la barra derecha abre una paleta flotante. Arrástrala por el título o minimízala para trabajar sin perder la calibración.
 
-Pulsa **+ Anotar** para comentar la página o una selección. **Notas** permite saltar a la página, editar, eliminar, exportar e importar. El guardado local se asocia al contenido exacto del PDF, al perfil del navegador y al puerto. Renombrar el archivo conserva esa asociación. Una copia modificada se considera otro documento. Las notas y los fragmentos se almacenan sin cifrar en el navegador y no se incrustan en el PDF. Exporta el JSON antes de borrar los datos del sitio.
+Pulsa **+ Anotar** para comentar la página o una selección. Elige un color y pulsa **Guardar nota** o **Ctrl + Enter**. Arrastra la cabecera para mover la tarjeta o minimízala mientras lees. En **Notas** puedes buscar por texto, cita, color o página, editar y eliminar. Pulsa el número de página para volver a ella.
+
+El guardado local se asocia al contenido exacto del PDF, al perfil del navegador y al puerto. Renombrar el archivo conserva esa asociación. Una copia modificada se considera otro documento. Las notas y los fragmentos se almacenan sin cifrar en el navegador y no se incrustan en el PDF. Usa **Exportar JSON** e **Importar JSON** para trasladar las notas entre perfiles o puertos.
+
+### Anclar una nota
+
+Selecciona una palabra o un fragmento de una página y pulsa **+ Anotar**. Al guardar, el fragmento queda resaltado y aparece un marcador. Pulsa el marcador para abrir la nota. Desde la lista, pulsa el número de página para localizar el marcador.
+
+Para comentar un plano o una imagen, pulsa **+ Anotar**, luego **Anclar en el PDF** y haz clic en el punto deseado. Para mover el anclaje, abre la nota, pulsa **Cambiar anclaje**, haz clic en otro punto o selecciona un texto y guarda. Las notas anteriores sin ubicación se pueden anclar del mismo modo. Cuando una selección cruza varias páginas, el resaltado corresponde a la primera página.
+
+### Leer notas con Claude, Codex u OpenCode
+
+Pulsa **Markdown** para descargar una copia de las notas. Guarda el archivo `nombre.notas.md` junto al PDF en una carpeta accesible para tu asistente. El archivo contiene el nombre y la huella SHA-256 del PDF, el número de página contado desde 1, el color, el identificador, la cita seleccionada y el comentario. El botón de copiar de cada nota prepara ese mismo contexto para pegarlo en un chat.
+
+En navegadores compatibles, **Vincular .md** permite elegir un archivo dedicado a las notas. Pliego lo actualiza cuando guardas, importas o eliminas notas mientras el PDF sigue en modo lectura, incluso con la tarjeta cerrada. Vuelve a vincularlo al reabrir el documento o salir y regresar al modo lectura. Si otra aplicación modifica el archivo, Pliego detiene la sincronización. Las ediciones externas no se importan. Elige un archivo nuevo para conservarlas.
+
+Puedes pedirle a tu asistente «Busca los archivos *.notas.md en este proyecto y resume mis comentarios por PDF y página. Cita los fragmentos relacionados». Pliego no envía las notas a esos asistentes. Comparte solo las carpetas y archivos que quieras que lean.
 
 Para medir en un plano elige **Medir**, señala los extremos de un segmento de longitud conocida e introduce su medida real. Ajusta la unidad y pulsa **Fijar escala**. Marca los dos extremos de cada distancia que quieras consultar. La escala corresponde a esa página durante la sesión de lectura. Recalibra al cambiar de escala dentro de una misma hoja. Los escaneos deformados pueden producir medidas aproximadas.
 
@@ -244,7 +260,7 @@ node tests/asistente.mjs
 
 La prueba del asistente usa Ollama con `qwen3.5:2b`, un modelo local de búsqueda y una entrada de Ollama Cloud. Las solicitudes externas se bloquean durante esta prueba. Para una verificación independiente de cuatro copias exportadas y del taller de arquitectura, ejecuta `python tests/verificar.py --taller` con pypdf y Poppler disponibles. Los archivos de prueba y las capturas se generan en `tmp/qa-*`.
 
-Para reconstruir el ejecutable, cierra las instancias de Pliego 3.5.2, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
+Para reconstruir el ejecutable, cierra las instancias de Pliego 3.6.0, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
 
 ## Referencias
 

@@ -1,11 +1,19 @@
 import { useState, useRef, useLayoutEffect, useEffect, type RefObject } from 'react'
-import { MousePointer2, Hand, Ruler, NotebookPen, Languages, Plus, Trash2 } from 'lucide-react'
+import { MousePointer2, Hand, Ruler, NotebookPen, Languages, Plus } from 'lucide-react'
 import { Translation, MeasurePanel } from './ReadingPopup'
+import {
+  NoteMark,
+  NotesPanel,
+  type Note,
+  type Box,
+  selectionBoxes,
+  validBoxes,
+  useNoteExport,
+} from './NotesPanel'
 import { Raster } from './Canvas'
 import { type Doc, type Sheet, save, uid, widthOf } from './model'
 import { readingOrder } from './structureModel'
 
-type Note = { id: string; page: string; quote: string; text: string }
 type Point = { x: number; y: number; page: number }
 type Scale = { ratio: number; unit: string }
 const pageId = (p: Sheet) => String(p.src ?? p.uid)
@@ -133,10 +141,13 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
   const [selection, select] = useState('')
   const [anchor, place] = useState<DOMRect>()
   const [auto, enable] = useState(true)
+  const [pinning, pin] = useState(false)
+  const selectedBoxes = useRef<Box[]>([])
   useEffect(() => {
     if (!active) return
     function dismiss(e: KeyboardEvent) {
       if (e.key === 'Escape') {
+        pin(false)
         select('')
         show(false)
         modeSet('select')
@@ -145,6 +156,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
     window.addEventListener('keydown', dismiss)
     return () => window.removeEventListener('keydown', dismiss)
   }, [active])
+  const [draft, edit] = useState<Note>()
   const [list, show] = useState(false)
   const [error, warn] = useState('')
   const storage = 'pliego-notes-' + doc.fingerprint
@@ -156,6 +168,8 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
     }
   }
   const [notes, setNotes] = useState(read)
+  const pageIndex = (n: Note) => pages.findIndex((p) => pageId(p) === n.page)
+  const files = useNoteExport(doc, pages, notes, pageIndex)
   const [points, setPoints] = useState<Point[]>([])
   const [calibration, calibrate] = useState<Record<string, Scale>>({})
   const [unit, setUnit] = useState('m')
@@ -177,24 +191,18 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
       warn('No se pudo guardar localmente. Exporta las notas antes de salir.')
     }
   }
-  function note(existing?: Note) {
-    const text = prompt('Anotación de lectura', existing?.text || '')
-    if (!text?.trim()) return
-    store(
-      existing
-        ? notes.map((n) => (n.id === existing.id ? { ...n, text } : n))
-        : [
-            ...notes,
-            {
-              id: uid(),
-              page: pageId(selection ? pages[selectionPage.current] || current : current),
-              quote: selection,
-              text,
-            },
-          ],
-    )
+  function note() {
+    if (!draft)
+      edit({
+        id: uid(),
+        page: pageId(selection ? pages[selectionPage.current] || current : current),
+        quote: selection,
+        boxes: selection ? selectedBoxes.current : undefined,
+        text: '',
+        color: 'blue',
+      })
+    change('select')
     show(true)
-    select('')
   }
   async function restore(file: File) {
     try {
@@ -203,7 +211,8 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
         data.fingerprint !== doc.fingerprint ||
         !Array.isArray(data.notes) ||
         !data.notes.every(
-          (n: Note) => n && [n.id, n.page, n.quote, n.text].every((v) => typeof v === 'string'),
+          (n: Note) =>
+            n && validBoxes(n.boxes) && [n.id, n.page, n.quote, n.text].every((v) => typeof v === 'string'),
         )
       )
         throw Error()
@@ -245,6 +254,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
     }
   }
   function change(next: typeof mode) {
+    pin(false)
     modeSet(next)
     select('')
     setPoints([])
@@ -276,7 +286,14 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
           <Ruler />
           Medir
         </button>
-        <button title="Notas" aria-pressed={list} onClick={() => show(!list)}>
+        <button
+          title="Notas"
+          aria-pressed={list}
+          onClick={() => {
+            if (!list && mode === 'measure') change('select')
+            show(!list)
+          }}
+        >
           <NotebookPen />
           Notas · {notes.length}
         </button>
@@ -284,7 +301,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
           <Plus />+ Anotar
         </button>
       </div>
-      {active && selection && anchor && auto && (
+      {active && !list && selection && anchor && auto && (
         <Translation
           key={selection}
           session={doc.key}
@@ -358,60 +375,71 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
           {error}
         </div>
       )}
-      {list && (
-        <section className="noteList">
-          <b>Notas locales de este PDF</b>
+      {pinning && (
+        <div className="pinPrompt">
+          Selecciona texto o haz clic en un punto de la hoja
           <button
-            onClick={() =>
-              save(
-                new Blob([JSON.stringify({ fingerprint: doc.fingerprint, notes }, null, 2)], {
-                  type: 'application/json',
-                }),
-                doc.name + '.notas.json',
-              )
-            }
+            onClick={() => {
+              pin(false)
+              show(true)
+            }}
           >
-            Exportar JSON
+            Cancelar
           </button>
-          <label>
-            Importar JSON
-            <input
-              type="file"
-              accept=".json"
-              onChange={(e) => {
-                if (e.target.files?.[0]) restore(e.target.files[0])
-                e.target.value = ''
-              }}
-            />
-          </label>
-          {notes.map((n) => {
-            const index = pages.findIndex((p) => pageId(p) === n.page)
-            return (
-              <div key={n.id}>
-                <button disabled={index < 0} onClick={() => go(index)}>
-                  Pág. {index + 1}
-                </button>
-                <span>
-                  {n.quote && <q>{n.quote} </q>}
-                  {n.text}
-                </span>
-                <button onClick={() => note(n)}>Editar</button>
-                <button
-                  title="Eliminar nota"
-                  onClick={() => {
-                    if (confirm('¿Eliminar nota?')) store(notes.filter((x) => x !== n))
-                  }}
-                >
-                  <Trash2 />
-                </button>
-              </div>
+        </div>
+      )}
+      {list && !pinning && (
+        <NotesPanel
+          notes={notes}
+          draft={draft}
+          edit={edit}
+          create={note}
+          pageIndex={pageIndex}
+          files={files}
+          close={() => show(false)}
+          pin={() => {
+            change('select')
+            window.getSelection()?.removeAllRanges()
+            pin(true)
+          }}
+          go={(note) => {
+            go(pageIndex(note))
+            requestAnimationFrame(() => {
+              const mark = surface.current?.querySelector<HTMLElement>(
+                '[data-note="' + CSS.escape(note.id) + '"]',
+              )
+              mark?.scrollIntoView({ block: 'center', inline: 'nearest' })
+              mark?.focus({ preventScroll: true })
+            })
+          }}
+          store={store}
+          restore={restore}
+          download={() =>
+            save(
+              new Blob(
+                [
+                  JSON.stringify(
+                    {
+                      document: doc.name,
+                      fingerprint: doc.fingerprint,
+                      notes: notes.map((n) => ({ ...n, pageNumber: pageIndex(n) + 1 || null })),
+                    },
+                    null,
+                    2,
+                  ),
+                ],
+                {
+                  type: 'application/json',
+                },
+              ),
+              doc.name + '.notas.json',
             )
-          })}
-        </section>
+          }
+        />
       )}
       <div
         ref={surface}
-        className={'surface reading ' + mode}
+        className={'surface reading ' + mode + (pinning ? ' pinning' : '')}
         onScroll={center}
         onPointerDown={(e) => {
           if (selection) select('')
@@ -427,9 +455,38 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
         onMouseUp={(event) => {
           if (mode === 'select') {
             const range = window.getSelection()
-            const page = range?.anchorNode?.parentElement?.closest<HTMLElement>('[data-page]')
+            const page =
+              range?.rangeCount && !range.isCollapsed
+                ? range.getRangeAt(0).startContainer.parentElement?.closest<HTMLElement>('[data-page]')
+                : null
             selectionPage.current = page ? Number(page.dataset.page) : i
+            if (pinning && draft) {
+              const sheet = page || (event.target as HTMLElement).closest<HTMLElement>('.sheetFrame')
+              if (!sheet) return
+              const rect = sheet.getBoundingClientRect()
+              const boxes =
+                page && range
+                  ? selectionBoxes(range.getRangeAt(0), sheet)
+                  : [
+                      {
+                        x: (event.clientX - rect.left) / rect.width,
+                        y: (event.clientY - rect.top) / rect.height,
+                        w: 0,
+                        h: 0,
+                      },
+                    ]
+              edit({
+                ...draft,
+                page: pageId(pages[Number(sheet.dataset.page)]),
+                boxes,
+                quote: page && range ? range.toString().trim().replace(/\s+/g, ' ') : draft.quote,
+              })
+              pin(false)
+              show(true)
+              return
+            }
             if (range?.rangeCount && !range.isCollapsed && page) {
+              selectedBoxes.current = selectionBoxes(range.getRangeAt(0), page)
               const rects = Array.from(range.getRangeAt(0).getClientRects())
               const rect =
                 rects.find((r) => r.top <= event.clientY && r.bottom >= event.clientY) || rects.at(-1)
@@ -455,6 +512,21 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active }: 
               }}
             >
               <VisiblePage p={p} session={doc.key} scale={scale} selectable={mode === 'select'} />
+              {mode === 'select' &&
+                !pinning &&
+                notes
+                  .filter((note) => note.page === pageId(p))
+                  .map((note) => (
+                    <NoteMark
+                      key={note.id}
+                      note={note}
+                      open={() => {
+                        select('')
+                        edit(note)
+                        show(true)
+                      }}
+                    />
+                  ))}
               {points[0]?.page === n && (
                 <svg className="dimension">
                   {points.length === 2 && (

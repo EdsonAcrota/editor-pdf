@@ -134,6 +134,26 @@ export function Translation({
 }
 
 export function MeasurePanel({ children, close }: { children: ReactNode; close: () => void }) {
+  return (
+    <FloatingPanel title="Medir plano" closeLabel="Cerrar medición" close={close}>
+      {children}
+    </FloatingPanel>
+  )
+}
+
+export function FloatingPanel({
+  children,
+  close,
+  title,
+  closeLabel,
+  className = '',
+}: {
+  children: ReactNode
+  close: () => void
+  title: string
+  closeLabel: string
+  className?: string
+}) {
   const ref = useRef<HTMLElement>(null)
   const offset = useRef([0, 0])
   const [mini, minimize] = useState(false)
@@ -155,7 +175,7 @@ export function MeasurePanel({ children, close }: { children: ReactNode; close: 
     }
   }, [])
   return (
-    <section ref={ref} className="measurePanel" aria-label="Medir plano">
+    <section ref={ref} className={'measurePanel ' + className} aria-label={title}>
       <div
         className="measureHandle"
         onPointerDown={(e) => {
@@ -171,15 +191,15 @@ export function MeasurePanel({ children, close }: { children: ReactNode; close: 
           el.style.top = clamp(e.clientY - offset.current[1], 8, innerHeight - el.offsetHeight - 8) + 'px'
         }}
       >
-        <GripHorizontal /> Medir plano
+        <GripHorizontal /> {title}
         <button title={mini ? 'Expandir' : 'Minimizar'} onClick={() => minimize(!mini)}>
           {mini ? <Plus /> : <Minus />}
         </button>
-        <button title="Cerrar medición" onClick={close}>
+        <button title={closeLabel} onClick={close}>
           <X />
         </button>
       </div>
-      <div className="measureBody" hidden={mini}>
+      <div className={className ? 'floatingBody' : 'measureBody'} hidden={mini}>
         {children}
       </div>
     </section>

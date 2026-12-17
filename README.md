@@ -1,4 +1,4 @@
-# Pliego 3.5.2 · Editor de PDF para Windows
+# Pliego 3.6.0 · Editor de PDF para Windows
 
 Este fork de [Pliego](https://github.com/jceronch1/editor-pdf) incorpora un administrador de sellos, marcas de agua con imágenes, encabezados e inversión del orden de las páginas. El PDF y las fotos se procesan en tu equipo.
 
@@ -10,7 +10,7 @@ Este fork de [Pliego](https://github.com/jceronch1/editor-pdf) incorpora un admi
 - Haz doble clic en una palabra inglesa o selecciona una frase o un párrafo. La traducción aparece en el margen derecho o, en ventanas estrechas, debajo del visor. Puedes seguir leyendo sin cerrar la tarjeta. Los altavoces reproducen el original o la traducción.
 - El diccionario [FreeDict + WikDict](public/assets/eng-es.txt) funciona en el equipo. Si no hay una entrada local, Pliego envía solo el texto seleccionado a Google Translate. Para leer documentos confidenciales, desactiva la traducción automática con el icono de idiomas antes de seleccionar texto.
 - Abre **Herramientas** arriba a la derecha para acceder a edición, páginas, marcas y opciones del documento. En lectura, la barra vertical mantiene a mano la selección, el desplazamiento, la traducción, la medición y las notas.
-- **Notas** guarda cada comentario en el navegador para el mismo PDF. Exporta el JSON para conservar una copia independiente.
+- **Notas** abre una tarjeta flotante con búsqueda, colores y citas. Usa **Markdown** para descargar un archivo `*.notas.md` que tu IA pueda leer junto al PDF. **Vincular .md** mantiene ese archivo al día durante la lectura en navegadores compatibles. **Exportar JSON** crea una copia que puedes importar en Pliego.
 - **Medir** abre una paleta flotante. Arrástrala por el título para despejar el plano. Marca dos puntos, escribe la distancia real, elige la unidad y pulsa **Fijar escala**. Marca otros dos puntos para medir.
 
 ### Preparar hojas y formularios
@@ -100,7 +100,7 @@ Abre **Asistente IA → Configurar IA**. Con Ollama abierto, selecciona uno de l
 
 ## Compilar el ejecutable
 
-Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.5.2.exe`.
+Después de preparar el proyecto, ejecuta estos comandos en PowerShell. El archivo generado queda en `dist/Pliego 3.6.0.exe`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
