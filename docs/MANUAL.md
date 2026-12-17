@@ -1,6 +1,6 @@
-# Pliego 4.1.0 · Editor de PDF para Windows
+# Pliego 4.1.1 · Editor de PDF para Windows
 
-Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 4.1.0.exe` con doble clic. La aplicación instala una ventana independiente mediante Edge o Chrome en modo aplicación. Si ambos faltan, abre el navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
+Para preparar Pliego en Windows, sigue los [pasos de inicio](../README.md#cómo-abrir-pliego-en-windows). Si compilaste el ejecutable, abre `dist/Pliego 4.1.1.exe` con doble clic. La aplicación instala una ventana independiente mediante Edge o Chrome en modo aplicación. Si ambos faltan, abre el navegador predeterminado. La edición, el reconocimiento y las herramientas de PDF funcionan en tu equipo sin conexión. El ejecutable incluye el motor PDF y los datos de reconocimiento en español e inglés. Para la IA local necesitas Ollama y modelos ya descargados. Las conexiones a la nube son opcionales.
 
 ## Inicio y recuperación en Windows
 
@@ -117,6 +117,8 @@ Elige el proveedor, comprueba el identificador del modelo disponible en tu cuent
 Pliego mantiene las claves introducidas en memoria mientras está abierto ese documento. Usa **Borrar clave de sesión** para retirarlas antes. Ni las claves ni el historial se incluyen en los proyectos. Antes de cada consulta remota se muestran el destino y el texto. Al confirmar se envían las instrucciones y el texto seleccionado para la tarea. El archivo PDF y las imágenes se quedan en el equipo. El uso puede generar costes. **Dejar de esperar** interrumpe la espera en la interfaz, sin garantía de cancelación en el proveedor.
 
 ## Lectura, notas y planos
+
+Los PDF se abren en lectura continua con las miniaturas ocultas por defecto. **F9** amplía la lectura ocultando las pestañas, la cabecera y las miniaturas. Pulsa **F9** otra vez para recuperar las barras. **Ctrl+F** busca sin salir de lectura. Para reemplazar texto entra primero en **Editar texto**.
 
 Al abrir archivos PDF, cada pestaña conserva su historial y su posición. Pulsa **Lectura** para volver a la vista continua desde la edición. Selecciona **Mano** para desplazar la hoja arrastrándola. Con la barra **Páginas** desfijada, elegir una miniatura cierra el panel.
 
@@ -274,7 +276,7 @@ node tests/asistente.mjs
 
 La prueba del asistente usa Ollama con `qwen3.5:2b`, un modelo local de búsqueda y una entrada de Ollama Cloud. Las solicitudes externas se bloquean durante esta prueba. Para una verificación independiente de cuatro copias exportadas y del taller de arquitectura, ejecuta `python tests/verificar.py --taller` con pypdf y Poppler disponibles. Los archivos de prueba y las capturas se generan en `tmp/qa-*`.
 
-Para reconstruir el ejecutable, cierra las instancias de Pliego 4.1.0, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
+Para reconstruir el ejecutable, cierra las instancias de Pliego 4.1.1, actualiza la interfaz con `npm.cmd run build` y ejecuta `.\.venv\Scripts\python.exe build.py`. Las dos muestras ya están incluidas. Puedes regenerarlas con `demo.py` y `demo_estructura.py` con ReportLab, PyMuPDF, Pillow y las fuentes de Windows.
 
 ## Referencias
 

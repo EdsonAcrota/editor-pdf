@@ -19,6 +19,20 @@
 .readingApp {
   position: relative;
 }
+.workspace:has(> .tabBody:not([hidden]) > .focusRead) > .docTabs,
+.focusRead > header,
+.focusRead > main > .pages {
+  display: none;
+}
+.readHit {
+  position: absolute;
+  pointer-events: none;
+  transform-origin: top left;
+  border-radius: 3px;
+  background: #ffce3747;
+  outline: 1px solid #df9900;
+  z-index: 3;
+}
 .readingApp header {
   height: 48px;
   padding: 0 14px;

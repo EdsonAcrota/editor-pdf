@@ -65,6 +65,21 @@ try {
   }
   const sheet = page.locator('.reading .sheetFrame').first()
   await sheet.locator('.raster img').waitFor()
+  assert.equal(await page.locator('.pages:visible').count(), 0)
+  await page.keyboard.press('Control+f')
+  await page.getByLabel('Buscar texto').fill('carries')
+  await page.locator('.reading .readHit').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByTitle('Vista previa', { exact: true }).click()
+  await page.getByText('Volver a lectura', { exact: true }).click()
+  await sheet.locator('.raster img').waitFor()
+  const heightBefore = (await page.locator('.reading').boundingBox()).height
+  await page.keyboard.press('F9')
+  await page.locator('.focusRead').waitFor()
+  assert.ok((await page.locator('.reading').boundingBox()).height > heightBefore + 60)
+  await page.keyboard.press('F9')
+  await page.locator('.readingApp header').waitFor()
+  console.log('Lectura compacta, búsqueda, vista previa y F9 OK')
   for (const zoom of [100, 130, 160]) {
     if (zoom !== 100) for (let j = 0; j < 3; j++) await page.locator('.readZoom [title=Acercar]').click()
     await page.locator('.reading').evaluate((el, y) => {

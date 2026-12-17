@@ -214,7 +214,9 @@ function App({
   open: (sources: Source[]) => void
   report: (name: string, dirty: boolean) => void
 }) {
-  const [pinned, pin] = useState(localStorage.getItem('pliego-pin') !== 'off')
+  const [pinned, pin] = useState(localStorage.getItem('pliego-pin') === 'on')
+  const [focusRead, setFocusRead] = useState(false)
+  const previewFrom = useRef<Mode>('read')
   const [format, setFormat] = useState<ExportKind>('png')
   const [wordView, setWordView] = useState('editable')
   const [exportScope, setExportScope] = useState('all')
@@ -224,7 +226,7 @@ function App({
   const [doc, setDoc] = useState<Doc>()
   const [studio, setStudio] = useState(false),
     [tools, setTools] = useState<Action>(),
-    [showTools, setShowTools] = useState(true)
+    [showTools, setShowTools] = useState(!desktopToken)
   const [comparison, setComparison] = useState<{ text: string }>()
   const [wholeScan, setWholeScan] = useState(false)
   const [scanMode, setScanMode] = useState('auto')
@@ -362,7 +364,7 @@ function App({
     setStudio(show)
     setMenu('')
     setFind(false)
-    setMode('edit')
+    if (mode !== 'read') setMode('edit')
     if (mobile) {
       setLeft(false)
       setRight(false)
@@ -485,6 +487,9 @@ function App({
     setMenu('')
   }
   function tool(next: Mode) {
+    if (next === 'preview') previewFrom.current = mode === 'read' ? 'read' : 'edit'
+    if (next === 'read' && !pinned) setLeft(false)
+    setFocusRead(false)
     setStudio(false)
     select()
     setMode(next)
@@ -616,7 +621,7 @@ function App({
     }
     apply({ pages: list, i: n })
     setEditing(false)
-    setMode('edit')
+    if (mode !== 'read') setMode('edit')
     if (mobile) setLeft(false)
   }
   async function load(src: Source, password = '') {
@@ -646,6 +651,8 @@ function App({
       setDirty(src instanceof Recovery)
       setZoom('auto')
       setFind(false)
+      setLeft(!mobile && (pinned || src === 'demo' || src === 'blank' || src instanceof EditableCopy ||
+        (src instanceof File && src.name.endsWith('.pliego'))))
       setMode(
         !next.signed &&
           (src instanceof EditableCopy ||
@@ -984,10 +991,10 @@ function App({
     n = (n + results.length) % results.length
     const hit = results[n]
     setCurrent(n)
-    go(hit.idx, hit.block.id)
+    go(hit.idx, mode === 'read' ? undefined : hit.block.id)
     requestAnimationFrame(() =>
       surface.current
-        ?.querySelector('.object.selected')
+        ?.querySelector('.object.selected, .readHit')
         ?.scrollIntoView({ block: 'center', inline: 'nearest' }),
     )
   }
@@ -1013,7 +1020,8 @@ function App({
   }
   const toggle = (id: string) => setMenu(menu === id ? '' : id)
   function search() {
-    tool('edit')
+    if (mode !== 'read') tool('edit')
+    setMenu('')
     setFind(!find)
     setQuery('')
     setReplace('')
@@ -1037,7 +1045,7 @@ function App({
   useEffect(() => {
     const narrow = matchMedia('(max-width:860px)')
     const updatePanels = () => {
-      setLeft(!narrow.matches)
+      if (narrow.matches) setLeft(false)
       setRight(!narrow.matches)
     }
     narrow.addEventListener('change', updatePanels)
@@ -1148,9 +1156,14 @@ function App({
       const target = e.target as HTMLElement,
         typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
       if (target.closest('.assistant')) return
+      if (k === 'f9') {
+        e.preventDefault()
+        toggleFocus()
+        return
+      }
       if (
         doc.signed &&
-        !(ctrl && ['s', 'o', '+', '=', '-', '0'].includes(k)) &&
+        !(ctrl && ['s', 'o', 'f', '+', '=', '-', '0'].includes(k)) &&
         !['pageup', 'pagedown', 'escape'].includes(k)
       )
         return
@@ -1179,7 +1192,9 @@ function App({
         if (menu) setMenu('')
         else if (studio) openStudio(false)
         else if (find) setFind(false)
-        else if (mode !== 'read') tool('edit')
+        else if (focusRead) setFocusRead(false)
+        else if (preview) tool(previewFrom.current)
+        else if (mode !== 'read') tool(editing ? 'edit' : 'read')
         return
       }
       if (typing && target.tagName !== 'TEXTAREA') return
@@ -1202,7 +1217,7 @@ function App({
         return
       }
       if (typing) return
-      if (!ctrl && k === 't') {
+      if (mode !== 'read' && !ctrl && k === 't') {
         tool('text')
         return
       }
@@ -1211,7 +1226,7 @@ function App({
         go(i + (k === 'pageup' ? -1 : 1))
         return
       }
-      if (!b) return
+      if (mode === 'read' || !b) return
       if (ctrl && k === 'd') {
         e.preventDefault()
         duplicate()
@@ -1241,6 +1256,13 @@ function App({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+  function toggleFocus() {
+    if (mode !== 'read') tool('read')
+    setMenu('')
+    setStudio(false)
+    setFind(false)
+    setFocusRead(mode !== 'read' || !focusRead)
+  }
   const dialog = (children: ReactNode) => (
     <div
       className="shade"
@@ -1266,7 +1288,7 @@ function App({
   )
   return (
     <div
-      className={mode === 'read' ? 'app readingApp' : 'app'}
+      className={mode === 'read' ? 'app readingApp' + (focusRead ? ' focusRead' : '') : 'app'}
       onPointerDown={(e) => {
         if (!(e.target as HTMLElement).closest('.popover')) setMenu('')
       }}
@@ -1332,7 +1354,7 @@ function App({
             )}
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 4.1.0</span>
+              <span>Pliego 4.1.1</span>
             </div>
             <i className="separator" />
             {doc.signed ? (
@@ -1421,12 +1443,12 @@ function App({
                 <button
                   className={'preview ' + (preview ? 'selectedTool' : '')}
                   title="Vista previa"
-                  onClick={() => tool(preview ? 'edit' : 'preview')}
+                  onClick={() => tool(preview ? previewFrom.current : 'preview')}
                 >
                   {preview ? (
                     <>
                       <ArrowLeft />
-                      <span>Volver a editar</span>
+                      <span>{previewFrom.current === 'read' ? 'Volver a lectura' : 'Volver a editar'}</span>
                     </>
                   ) : (
                     <>
@@ -1830,7 +1852,7 @@ function App({
                       <X />
                     </button>
                   </div>
-                  <div>
+                  {mode !== 'read' && <div>
                     <Replace />
                     <input
                       placeholder="Reemplazar por"
@@ -1843,11 +1865,12 @@ function App({
                     <button disabled={!results.length} onClick={() => substitute(true)}>
                       Todos
                     </button>
-                  </div>
+                  </div>}
                 </div>
               )}
               {mode === 'read' ? (
                 <Reader
+                  hit={find ? results[current] : undefined}
                   commitDraft={commitDraft}
                   key={doc.key}
                   active={active}
@@ -1955,6 +1978,9 @@ function App({
           <footer>
             {mode === 'read' && (
               <div className="readZoom">
+                <button title={focusRead ? 'Restaurar barras (F9)' : 'Ampliar lectura (F9)'} aria-pressed={focusRead} onClick={toggleFocus}>
+                  {focusRead ? <ArrowLeft /> : <BookOpen />}
+                </button>
                 <button title="Alejar" onClick={() => setPercent(Math.round(percent) - 10)}>
                   <Minus />
                 </button>

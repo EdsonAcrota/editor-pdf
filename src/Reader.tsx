@@ -193,9 +193,10 @@ type Props = {
   go: (n: number) => void
   track: (n: number) => void
   commitDraft?: RefObject<(() => void) | null>
+  hit?: { idx: number; block: Block }
   active: boolean
 }
-export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, commitDraft }: Props) {
+export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, commitDraft, hit }: Props) {
   const [mode, modeSet] = useState<'select' | 'hand' | 'measure'>('select')
   const [selection, select] = useState('')
   const [anchor, place] = useState<DOMRect>()
@@ -631,6 +632,11 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
               }}
             >
               <VisiblePage p={p} session={doc.key} scale={scale} selectable={mode === 'select'} />
+              {hit?.idx === n && <div className="readHit" aria-hidden style={{
+                left: hit.block.x * scale, top: hit.block.y * scale,
+                width: hit.block.w * scale, height: hit.block.h * scale,
+                transform: 'rotate(' + (hit.block.angle || 0) + 'deg)',
+              }} />}
               {mode === 'select' &&
                 !pinning &&
                 notes
