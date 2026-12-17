@@ -217,7 +217,6 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
     return () => window.removeEventListener('keydown', dismiss)
   }, [active])
   const [draft, edit] = useState<Note>()
-  const returnToList = useRef(false)
   const [list, show] = useState(false)
   const [error, warn] = useState('')
   const storage = 'pliego-notes-' + doc.fingerprint
@@ -293,7 +292,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
   }
   function finishNote() {
     edit(undefined)
-    show(returnToList.current)
+    show(false)
     select('')
   }
   function commit() {
@@ -307,8 +306,7 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
     commitDraft.current = list && !pinning ? commit : null
     return () => { commitDraft.current = null }
   })
-  function note(fromList = false) {
-    returnToList.current = fromList
+  function note() {
     if (!draft)
       edit({
         id: uid(),
@@ -519,12 +517,8 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
           saveDraft={commit}
           notes={notes}
           draft={draft}
-          edit={(next) => {
-            if (!next) return finishNote()
-            if (!draft) returnToList.current = true
-            edit(next)
-          }}
-          create={() => note(true)}
+          edit={(next) => next ? edit(next) : finishNote()}
+          create={note}
           pageIndex={pageIndex}
           files={files}
           close={() => show(false)}
@@ -658,7 +652,6 @@ export function Reader({ doc, pages, i, surface, scaleFor, go, track, active, co
                       note={note}
                       open={() => {
                         select('')
-                        returnToList.current = false
                         edit(note)
                         show(true)
                       }}

@@ -5,7 +5,7 @@ import msilib as m
 from msilib import schema, sequence
 
 root = Path(__file__).resolve().parent
-version = "4.1.2"
+version = "4.1.3"
 exe = root / "dist" / f"Pliego {version}.exe"
 upgrade = "{CF24B952-CCF8-4A43-B201-44D3956551AA}"
 product = "{" + str(uuid.uuid5(uuid.UUID(upgrade), version)).upper() + "}"

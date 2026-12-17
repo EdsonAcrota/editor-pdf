@@ -153,6 +153,20 @@ p.get_pixmap().save(sys.argv[3])`, file, note, dir + '/vista.png'])
     await page.getByTitle('Notas', { exact: true }).click()
     assert.equal(await page.locator('.noteCards article').count(), 2)
     console.log('Dos notas consecutivas y cancelar sin abrir la lista OK')
+    for (const action of ['create', 'edit']) {
+      if (action === 'create') await page.locator('.noteList').getByText('Nueva', { exact: true }).click()
+      else await page.getByTitle('Editar nota', { exact: true }).first().click()
+      const text = 'Desde la lista ' + action
+      await page.locator('.noteForm textarea').fill(text)
+      const written = page.waitForResponse('**/api/desktop/notes')
+      await page.getByText('Guardar nota', { exact: true }).click()
+      assert.ok((await written).ok())
+      assert.equal(await page.locator('.notesPanel').count(), 0)
+      await page.getByTitle('Notas', { exact: true }).click()
+      assert.equal(await page.locator('.noteCards article').count(), 3)
+      assert.ok(await page.locator('.noteCards').getByText(text, { exact: true }).isVisible())
+    }
+    console.log('Nueva y Editar desde Mis notas cierran la tarjeta al guardar OK')
   }
 } finally {
   server.kill()

@@ -1354,7 +1354,7 @@ function App({
             )}
             <div className="brand">
               <img src={logo} alt="" />
-              <span>Pliego 4.1.2</span>
+              <span>Pliego 4.1.3</span>
             </div>
             <i className="separator" />
             {doc.signed ? (
